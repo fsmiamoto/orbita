@@ -1,0 +1,114 @@
+import SwiftUI
+
+enum Widget: String, CaseIterable {
+  case system = "Performance"
+  case wifi = "Wi-Fi"
+  case sound = "Sound"
+  case battery = "Battery"
+  case clock = "Calendar"
+  var title: String {
+    switch self {
+    case .system: tr(rawValue, "Desempenho")
+    case .wifi: rawValue
+    case .sound: tr(rawValue, "Som")
+    case .battery: tr(rawValue, "Bateria")
+    case .clock: tr(rawValue, "Calendário")
+    }
+  }
+  var width: CGFloat {
+    switch self {
+    case .system: 66
+    case .wifi, .sound: 35
+    case .battery: 76
+    case .clock: 62
+    }
+  }
+  static let total = allCases.reduce(CGFloat.zero) { $0 + $1.width }
+}
+
+struct Trace: View {
+  let history: [Int?]
+  let color: Color
+  var body: some View {
+    Canvas { context, size in
+      var line = Path()
+      var connected = false
+      for (index, sample) in history.enumerated() {
+        guard let sample else {
+          connected = false
+          continue
+        }
+        let point = CGPoint(
+          x: size.width * CGFloat(40 - history.count + index) / 39,
+          y: 2 + (size.height - 4) * (1 - CGFloat(sample) / 100))
+        if connected { line.addLine(to: point) } else { line.move(to: point) }
+        connected = true
+        if index == history.count - 1 {
+          context.fill(
+            Path(ellipseIn: CGRect(x: point.x - 2, y: point.y - 2, width: 4, height: 4)),
+            with: .color(color))
+        }
+      }
+      context.stroke(
+        line, with: .color(color),
+        style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+    }.overlay {
+      if history.last.flatMap({ $0 }) == nil { Text("—").foregroundStyle(.secondary) }
+    }
+  }
+}
+
+struct Widgets: View {
+  @ObservedObject var data: Samples
+  @ObservedObject var drawer: Drawer
+  var status: Color {
+    switch data.severity {
+    case .critical: .red
+    case .warning: .yellow
+    case .normal: lavender
+    }
+  }
+  var body: some View {
+    HStack(spacing: 0) {
+      ForEach(Widget.allCases, id: \.self) { item in
+        Button {
+          drawer.click(.widget(item))
+        } label: {
+          icon(item).frame(width: item.width, height: 30)
+            .foregroundStyle(drawer.state.item == .widget(item) ? lavender : ivory)
+        }.accessibilityLabel(item.title)
+          .background(HoverSurface { drawer.hover(.widget(item), $0) })
+      }
+    }.buttonStyle(Touch()).font(.system(size: 16, weight: .medium))
+  }
+  @ViewBuilder func icon(_ item: Widget) -> some View {
+    switch item {
+    case .system: Trace(history: data.history, color: status).frame(width: 52, height: 22)
+    case .wifi:
+      Image(systemName: data.wifi.map { $0 ? "wifi" : "wifi.slash" } ?? "wifi.exclamationmark")
+    case .sound:
+      if let level = data.volume {
+        Image(
+          systemName: data.muted == true || level == 0
+            ? "speaker.slash.fill" : "speaker.wave.\(min(3, 1 + level / 34)).fill")
+      } else {
+        Image(systemName: "speaker.badge.exclamationmark")
+      }
+    case .battery:
+      HStack(spacing: 4) {
+        if let level = data.battery {
+          Image(systemName: "battery.\(Int((Double(level) / 25).rounded()) * 25)percent")
+          Text("\(level)%").font(.system(size: 14, weight: .semibold, design: .rounded))
+        } else {
+          Text("—")
+        }
+      }
+    case .clock:
+      TimelineView(.periodic(from: .now, by: 1)) { tick in
+        Text(Month.clock(tick.date))
+        .lineLimit(1).minimumScaleFactor(0.8)
+        .font(.system(size: 16, weight: .semibold, design: .rounded)).monospacedDigit()
+      }
+    }
+  }
+}

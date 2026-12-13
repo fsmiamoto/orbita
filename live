@@ -1,0 +1,33 @@
+#!/bin/bash
+# Keep the previous bar alive. Never guess at its visibility.
+set -eu
+cd "$(dirname "$0")"
+bin=.build/debug/orbita
+[[ -x $bin ]] || { echo 'Run swift build first.' >&2; exit 1; }
+lock=.build/orbita-live.lock
+/usr/bin/shlock -f "$lock" -p "$$" || { echo 'Another live session is running.' >&2; exit 1; }
+visibility() { sketchybar --query bar | /usr/bin/plutil -extract hidden raw -o - -; }
+previous=
+child=
+restore() {
+    trap '' HUP INT TERM
+    if [[ -n $child ]]; then kill -TERM "$child" 2>/dev/null || true; fi
+    if [[ -n $previous ]]; then
+        if ! sketchybar --bar hidden="$previous" || [[ $(visibility) != "$previous" ]]; then
+            echo "Restore manually: sketchybar --bar hidden=$previous" >&2
+        fi
+    fi
+    rm -f "$lock"
+}
+trap restore EXIT
+trap 'exit 130' HUP INT TERM
+if pgrep -x orbita >/dev/null; then echo 'Quit the existing orbita first.' >&2; exit 1; fi
+state=$(visibility)
+case $state in on|off) previous=$state ;; *) echo 'Unknown SketchyBar state.' >&2; exit 1 ;; esac
+sketchybar --bar hidden=on
+"$bin" --live &
+child=$!
+status=0
+wait "$child" || status=$?
+child=
+exit "$status"
