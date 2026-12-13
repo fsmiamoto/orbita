@@ -87,50 +87,62 @@ struct Touch: ButtonStyle {
 // Distance from the notch stays independent of the window's outer edge.
 struct Rail: View {
   @Environment(\.barColors) private var palette
-  let target: Double
-  let names: [String]
+  let map: MapState
   let drawer: Drawer
-  let online: Bool
   let select: (String) -> Void
   @StateObject private var clock = RailClock()
   @Environment(\.accessibilityReduceMotion) private var systemReduce
   private var reduce: Bool { systemReduce || noMotion }
 
   var body: some View {
-    rail(clock.frame ?? Glide.Frame(center: target))
-      .onChange(of: target) { old, new in
+    rail(clock.frame ?? Glide.Frame(center: map.target))
+      .onChange(of: map.target) { old, new in
         clock.move(from: old, to: new, reduced: reduce)
       }
       .onChange(of: reduce) { if reduce { clock.stop() } }
       .onDisappear { clock.stop() }
   }
+
+  // An empty workspace can enter directly under the highlight. Keep the
+  // remaining glyphs anchored to the notch while the panel changes width.
+  private func row<Content: View>(
+    @ViewBuilder content: @escaping (String) -> Content
+  ) -> some View {
+    ZStack(alignment: .trailing) {
+      ForEach(map.slots) { slot in
+        content(slot.id)
+          .transition(.scale(scale: 0.5).combined(with: .opacity))
+          .offset(x: -slot.offset)
+      }
+    }
+    .animation(reduce ? nil : .easeInOut(duration: Glide.duration), value: map.names)
+    .frame(width: map.railWidth, alignment: .trailing)
+  }
+
   private func rail(_ frame: Glide.Frame) -> some View {
     let width = frame.width
     let position = frame.center
     let tile = RoundedRectangle(cornerRadius: 8, style: .continuous)
-      .opacity(names.isEmpty ? 0 : 1).frame(width: width, height: 28).offset(
+      .opacity(map.names.isEmpty ? 0 : 1).frame(width: width, height: 28).offset(
         x: -position + width / 2)
     return ZStack(alignment: .trailing) {
-      if names.isEmpty { Image(systemName: "rectangle.slash").frame(width: 33) }
+      if map.names.isEmpty { Image(systemName: "rectangle.slash").frame(width: MapState.slotWidth) }
       tile.foregroundStyle(palette.accent)
-      HStack(spacing: 0) {
-        ForEach(names, id: \.self) { name in
-          Button {
-            if NSEvent.modifierFlags.contains(.option) {
-              drawer.togglePin(.workspace(name))
-            } else {
-              drawer.click(.workspace(name))
-              select(name)
-            }
-          } label: {
-            Glyph(name: name)
-          }.accessibilityLabel(name)
-            .background(HoverSurface { if online { drawer.hover(.workspace(name), $0) } })
-        }
+      row { name in
+        Button {
+          if NSEvent.modifierFlags.contains(.option) {
+            drawer.togglePin(.workspace(name))
+          } else {
+            drawer.click(.workspace(name))
+            select(name)
+          }
+        } label: {
+          Glyph(name: name)
+        }.accessibilityLabel(name)
+          .background(HoverSurface { if map.online { drawer.hover(.workspace(name), $0) } })
       }.foregroundStyle(palette.foreground.opacity(0.87)).buttonStyle(Touch())
-      HStack(spacing: 0) {
-        ForEach(names, id: \.self) { Glyph(name: $0) }
-      }.foregroundStyle(palette.onAccent).compositingGroup().mask(alignment: .trailing) { tile }
+      row { Glyph(name: $0) }
+        .foregroundStyle(palette.onAccent).compositingGroup().mask(alignment: .trailing) { tile }
         .allowsHitTesting(false).accessibilityHidden(true)
     }
   }
@@ -146,16 +158,18 @@ struct Island: View {
   let metrics: Metrics
   let music: Music
   let devin: Devin
+  static func width(rail: CGFloat, gap: CGFloat) -> CGFloat {
+    rail + gap + Widget.total + 26
+  }
   var map: MapState { spaces.map }
   @Environment(\.accessibilityReduceMotion) var systemReduce
   private var reduce: Bool { systemReduce || noMotion }
   var body: some View {
-    let x = (Double(max(1, map.names.count - map.index)) - 0.5) * 33
     let state = drawer.state
     let duration = state.item == .widget(.music) ? 0.14 : 0.235
     VStack(spacing: 0) {
       HStack(spacing: 0) {
-        Rail(target: x, names: map.names, drawer: drawer, online: map.online, select: spaces.select)
+        Rail(map: map, drawer: drawer, select: spaces.select)
           .opacity(map.online ? 1 : 0.45)
           .disabled(!map.online)
 
@@ -173,10 +187,12 @@ struct Island: View {
       }.frame(maxWidth: .infinity).frame(height: state.height, alignment: .top).clipped()
     }.foregroundStyle(palette.foreground)
       .environment(\.locale, appLocale)
-      .background(
-        palette.background,
-        in: UnevenRoundedRectangle(bottomLeadingRadius: 18, bottomTrailingRadius: 18)
-      )
+      .background(alignment: .trailing) {
+        UnevenRoundedRectangle(bottomLeadingRadius: 18, bottomTrailingRadius: 18)
+          .fill(palette.background)
+          .frame(width: Self.width(rail: map.railWidth, gap: gap))
+          .animation(reduce ? nil : .easeInOut(duration: Glide.duration), value: map.railWidth)
+      }
       .animation(reduce ? nil : .spring(duration: duration, bounce: 0), value: state)
       .background(HoverSurface { drawer.island($0) })
       .onChange(of: map) { drawer.reconcile(map) }

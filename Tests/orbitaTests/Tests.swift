@@ -146,3 +146,24 @@ private actor DelayedMaps {
   try await Task.sleep(for: .milliseconds(300))
   #expect(spaces.reservedCount == 3)
 }
+
+@Test func adjacentEmptyWorkspaceKeepsOtherSlotsAnchored() {
+  var map = MapState()
+  map.reconcile("1|true\nMail|false") { nil }
+  let start = map
+  #expect(start.target == 49.5)
+  map.reconcile("1|false\nMail|false") { "1|false\n2|true\nMail|false" }
+  #expect(map.emptyFocus && map.target == start.target)
+  #expect(map.railWidth == start.railWidth + 33)
+  #expect(map.slots.map(\.id) == ["1", "2", "Mail"])
+  #expect(map.slots.map(\.offset) == [66, 33, 0])
+  map.reconcile("1|true\nMail|false") { nil }
+  #expect(map == start)
+  #expect(map.slots.map(\.offset) == [33, 0])
+
+  map.reconcile("1|true\n2|false\nMail|false") { nil }
+  let occupied = map
+  map.reconcile("1|false\n2|true\nMail|false") { nil }
+  #expect(map.target == occupied.target - 33)
+  #expect(map.slots.map(\.offset) == occupied.slots.map(\.offset))
+}

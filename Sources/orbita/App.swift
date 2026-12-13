@@ -153,8 +153,8 @@ final class Panel: NSPanel {
     let left = screen.auxiliaryTopLeftArea?.maxX ?? screen.frame.midX - 105
     let right = screen.auxiliaryTopRightArea?.minX ?? screen.frame.midX + 105
     let gap = right - left + 24
-    let rail = CGFloat(spaces.reservedCount) * 33
-    let width = rail + gap + Widget.total + 26
+    let rail = CGFloat(spaces.reservedCount) * MapState.slotWidth
+    let width = Island.width(rail: rail, gap: gap)
     let size = CGSize(width: gap, height: h)
     if geometry != size {
       geometry = size
