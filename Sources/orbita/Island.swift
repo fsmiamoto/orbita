@@ -4,13 +4,10 @@ let lavender = Color(red: 0.776, green: 0.706, blue: 1)
 let ink = Color(red: 0.086, green: 0.063, blue: 0.129)
 let ivory = Color(red: 0.965, green: 0.957, blue: 1)
 
-private let noMotion = ProcessInfo.processInfo.environment["ORBITA_REDUCE_MOTION"] == "1"
-@MainActor let customSVGs = LocalSVG.load(ProcessInfo.processInfo.environment["ORBITA_SVGS"])
-let customSymbols = symbols(ProcessInfo.processInfo.environment["ORBITA_SYMBOLS"])
-func symbols(_ json: String?) -> [String: String] {
-  guard let json,
-    let icons = try? JSONDecoder().decode([String: String].self, from: Data(json.utf8))
-  else { return [:] }
+private let noMotion = OrbitaConfig.current.reduceMotion
+@MainActor let customSVGs = LocalSVG.load(OrbitaConfig.current.svgs)
+let customSymbols = symbols(OrbitaConfig.current.symbols)
+func symbols(_ icons: [String: String]) -> [String: String] {
   return icons.filter { NSImage(systemSymbolName: $0.value, accessibilityDescription: nil) != nil }
 }
 

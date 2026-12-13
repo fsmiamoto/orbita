@@ -1,15 +1,15 @@
 import AppKit
-import Darwin
 
 @MainActor enum LocalSVG {
   static func load(_ json: String?) -> [String: NSImage] {
-    guard let json, json.utf8.count <= 32_768,
-      let entries = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
-      entries.count <= 64
-    else { return [:] }
+    load(OrbitaConfig.mapping(json ?? ""))
+  }
+
+  static func load(_ entries: [String: String]) -> [String: NSImage] {
+    guard entries.count <= 64 else { return [:] }
     var images: [String: NSImage] = [:]
-    for (name, value) in entries where !name.isEmpty {
-      guard let path = value as? String, let data = localFile(path),
+    for (name, path) in entries where !name.isEmpty {
+      guard let data = LocalFile.read(path),
         let drawing = Drawing.parse(data), let bitmap = drawing.bitmap()
       else { continue }
       let rep = NSBitmapImageRep(cgImage: bitmap)
@@ -20,29 +20,6 @@ import Darwin
       images[name] = image
     }
     return images
-  }
-
-  private static func localFile(_ path: String) -> Data? {
-    let limit = 65_536
-    var info = stat()
-    var volume = statfs()
-    guard path.hasPrefix("/"), !path.hasPrefix("//"), !path.utf8.contains(0),
-      lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
-      info.st_size > 0, info.st_size <= limit, statfs(path, &volume) == 0,
-      volume.f_flags & UInt32(MNT_LOCAL) != 0
-    else { return nil }
-    let fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY)
-    guard fd >= 0 else { return nil }
-    defer { close(fd) }
-    // Recheck identity after opening, and bound the read even if the file grows.
-    var opened = stat()
-    guard fstat(fd, &opened) == 0, opened.st_dev == info.st_dev, opened.st_ino == info.st_ino,
-      opened.st_mode & S_IFMT == S_IFREG, opened.st_size == info.st_size,
-      fstatfs(fd, &volume) == 0, volume.f_flags & UInt32(MNT_LOCAL) != 0
-    else { return nil }
-    var bytes = [UInt8](repeating: 0, count: Int(info.st_size) + 1)
-    guard read(fd, &bytes, bytes.count) == info.st_size else { return nil }
-    return Data(bytes.dropLast())
   }
 }
 

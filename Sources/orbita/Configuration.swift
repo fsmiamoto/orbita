@@ -1,0 +1,102 @@
+import Darwin
+import Foundation
+
+struct OrbitaConfig {
+  static let current = OrbitaConfig(
+    directory: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+      ".config/orbita"),
+    environment: ProcessInfo.processInfo.environment)
+
+  private(set) var language: String?
+  private(set) var reduceMotion = false
+  private(set) var svgs: [String: String] = [:]
+  private(set) var symbols: [String: String] = [:]
+
+  init(directory: URL, environment: [String: String] = [:]) {
+    // Stow may link config.toml itself. Resolve artwork against the config directory.
+    let file = directory.appendingPathComponent("config.toml").resolvingSymlinksInPath()
+    if let data = LocalFile.read(file.path), let text = String(data: data, encoding: .utf8) {
+      parse(text, directory: directory)
+    }
+    if let value = environment["ORBITA_LANGUAGE"] { language = value }
+    if let value = environment["ORBITA_REDUCE_MOTION"] { reduceMotion = value == "1" }
+    if let json = environment["ORBITA_SVGS"] { svgs = Self.mapping(json) }
+    if let json = environment["ORBITA_SYMBOLS"] { symbols = Self.mapping(json) }
+  }
+
+  static func mapping(_ json: String) -> [String: String] {
+    guard json.utf8.count <= 32_768,
+      let entries = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+      entries.count <= 64
+    else { return [:] }
+    return entries.compactMapValues { $0 as? String }
+  }
+
+  // Small TOML subset: flat tables, single-line quoted strings and booleans.
+  private mutating func parse(_ text: String, directory: URL) {
+    var section = ""
+    for line in text.split(whereSeparator: \.isNewline) {
+      let row = line.trimmingCharacters(in: .whitespaces)
+      if row.hasPrefix("[") {
+        section =
+          row.wholeMatch(of: #/\[\s*(svgs|symbols)\s*\]\s*(?:#.*)?/#).map { String($0.1) }
+          ?? "unknown"
+        continue
+      }
+      guard
+        let pair = row.wholeMatch(
+          of:
+            #/([A-Za-z0-9_-]+|"(?:[^"\\]|\\.)*"|'[^']*')\s*=\s*(true|false|"(?:[^"\\]|\\.)*"|'[^']*')\s*(?:#.*)?/#
+        ),
+        let key = Self.key(pair.1), !key.isEmpty
+      else { continue }
+      if section.isEmpty, key == "reduce_motion", let value = Bool(String(pair.2)) {
+        reduceMotion = value
+        continue
+      }
+      guard let value = Self.string(pair.2), !value.isEmpty else { continue }
+      switch section {
+      case "" where key == "language": language = value
+      case "symbols": symbols[key] = value
+      case "svgs":
+        guard !value.hasPrefix("~"), !value.contains("://") else { continue }
+        svgs[key] = value.hasPrefix("/") ? value : directory.appendingPathComponent(value).path
+      default: continue
+      }
+    }
+  }
+
+  private static func key(_ token: Substring) -> String? {
+    token.first == "\"" || token.first == "'" ? string(token) : String(token)
+  }
+
+  private static func string(_ token: Substring) -> String? {
+    if token.first == "'" { return String(token.dropFirst().dropLast()) }
+    return try? JSONDecoder().decode(String.self, from: Data(token.utf8))
+  }
+}
+
+enum LocalFile {
+  static func read(_ path: String) -> Data? {
+    let limit = 65_536
+    var info = stat()
+    var volume = statfs()
+    guard path.hasPrefix("/"), !path.hasPrefix("//"), !path.utf8.contains(0),
+      lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+      info.st_size > 0, info.st_size <= limit, statfs(path, &volume) == 0,
+      volume.f_flags & UInt32(MNT_LOCAL) != 0
+    else { return nil }
+    let fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY)
+    guard fd >= 0 else { return nil }
+    defer { close(fd) }
+    // Recheck identity after opening, and bound the read even if the file grows.
+    var opened = stat()
+    guard fstat(fd, &opened) == 0, opened.st_dev == info.st_dev, opened.st_ino == info.st_ino,
+      opened.st_mode & S_IFMT == S_IFREG, opened.st_size == info.st_size,
+      fstatfs(fd, &volume) == 0, volume.f_flags & UInt32(MNT_LOCAL) != 0
+    else { return nil }
+    var bytes = [UInt8](repeating: 0, count: Int(info.st_size) + 1)
+    guard Darwin.read(fd, &bytes, bytes.count) == info.st_size else { return nil }
+    return Data(bytes.dropLast())
+  }
+}

@@ -11,7 +11,7 @@ enum AppLanguage: String, Sendable {
   }
 }
 
-private let language = AppLanguage(ProcessInfo.processInfo.environment["ORBITA_LANGUAGE"])
+private let language = AppLanguage(OrbitaConfig.current.language)
 let appLocale = Locale(identifier: language.rawValue)
 
 func tr(_ english: String, _ portuguese: String) -> String {

@@ -14,44 +14,36 @@ Run `command -v orbita` and add that path to the existing `after-startup-command
 after-startup-command = ['exec-and-forget /opt/homebrew/bin/orbita']
 ```
 
-## Language
+## Configuration
 
-English (US) is the default. Run `ORBITA_LANGUAGE=pt-BR orbita` for Brazilian Portuguese. The clock always uses 24-hour time. Language settings apply only to orbita.
+Create `~/.config/orbita/config.toml`. Quit and reopen orbita after changes. The app reads the file once at startup, including when launched from Finder or AeroSpace.
 
-## Shell configuration
+```toml
+language = "en-US"
+reduce_motion = false
 
-Set overrides in your shell before launching orbita.
+[svgs]
+ChatGPT = "chatgpt.svg"
+Bots = "icons/bots.svg"
 
-```sh
-ORBITA_AEROSPACE="$(command -v aerospace)" \
-ORBITA_SYMBOLS='{"Term":"terminal.fill","Notes":"book.closed.fill","2":"globe"}' \
-orbita
+[symbols]
+Term = "terminal.fill"
+"Work Mail" = "envelope"
 ```
 
-orbita reads these variables at launch.
+All settings are optional. Put top-level settings before the tables. Use `pt-BR` for Brazilian Portuguese; English (US) is the default and fallback. The clock always uses 24-hour time. macOS Reduce Motion takes precedence.
 
-| Variable | What it does |
-| --- | --- |
-| `ORBITA_AEROSPACE` | Sets the absolute path to the CLI. Defaults to `/opt/homebrew/bin/aerospace`, then `/usr/local/bin/aerospace`. |
-| `ORBITA_SYMBOLS` | Maps workspace names to SF Symbols. |
-| `ORBITA_SVGS` | Maps workspace names to local SVG files. |
-| `ORBITA_REDUCE_MOTION=1` | Reduces animation. orbita also respects the macOS Reduce Motion setting. |
+Use exact, case-sensitive workspace names. Quote names containing spaces, dots or non-ASCII characters. SVG paths are relative to `~/.config/orbita/` or absolute. Use trusted local files only. orbita tries the SVG, then the SF Symbol, then the built-in icon, then the first letter. Remove an entry to restore its default.
 
-## Local SVG overrides
+The file supports a small TOML subset: one assignment per line, single- or double-quoted strings, booleans, comments and the two tables shown above. Unknown settings and malformed lines are ignored. Missing or unreadable files and files larger than 64 KiB use defaults.
 
-Use exact, case-sensitive workspace names and absolute paths to trusted files.
+### Environment overrides
 
-```sh
-ORBITA_SVGS='{"ChatGPT":"/Users/me/Icons/openai.svg","GitHub":"/Users/me/Icons/github.svg"}' \
-ORBITA_SYMBOLS='{"GitHub":"chevron.left.forwardslash.chevron.right"}' \
-orbita
-```
-
-Relaunch after editing files. orbita tries the SVG, then the SF Symbol, then the built-in icon, then the first letter. Unset both icon variables to restore defaults.
+For direct executable launches, `ORBITA_LANGUAGE`, `ORBITA_REDUCE_MOTION` (`1` or `0`), `ORBITA_SYMBOLS` and `ORBITA_SVGS` override the corresponding setting or entire table. The two mappings take JSON objects; environment SVG paths must be absolute. Prefer the file for app launches. `ORBITA_AEROSPACE` remains an environment-only override for the trusted CLI executable (default `/opt/homebrew/bin/aerospace`, then `/usr/local/bin/aerospace`).
 
 ### SVG requirements
 
-- The JSON mapping supports up to 64 entries and 32 KiB. Each SVG must be a regular file up to 64 KiB. Paths cannot end in a symlink. URLs and `~` expansion are unsupported.
+- The SVG table supports up to 64 entries. Environment mappings are limited to 64 entries and 32 KiB. Each SVG must be a regular file up to 64 KiB. Paths cannot end in a symlink. URLs and `~` expansion are unsupported.
 - Use plain ASCII with a root `<svg viewBox="0 0 24 24">` and direct `<path d="…"/>` children. Omit the XML declaration, comments, entities, CSS, scripts, links and external resources.
 - Use up to 128 paths and 4,096 commands in total. Use M/L/H/V/C/S/Q/T/Z in either case. Convert arcs to curves and flatten groups and transforms.
 - Use unitless numbers with magnitude up to 100,000 and viewBox dimensions of at least 0.01. Control points can extend up to eight times the longest viewBox side beyond the box. Stroke width can reach twice that side.

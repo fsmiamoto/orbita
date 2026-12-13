@@ -64,7 +64,7 @@ import Testing
 }
 
 @Test @MainActor func svgPrecedence() {
-  let sf = symbols(#"{"Term":"terminal.fill","Notes":"not.a.real.symbol"}"#)
+  let sf = symbols(["Term": "terminal.fill", "Notes": "not.a.real.symbol"])
   let image = NSImage(size: NSSize(width: 18, height: 18))
   let icons = ["Term": image]
   #expect(Glyph.Mark.resolve("Term", overrides: sf, svgs: icons) == .svg(image))

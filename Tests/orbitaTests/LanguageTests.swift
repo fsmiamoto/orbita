@@ -13,7 +13,7 @@ import Testing
 
 @Test func localizedDisplay() {
   let portuguese =
-    AppLanguage(ProcessInfo.processInfo.environment["ORBITA_LANGUAGE"]) == .portuguese
+    AppLanguage(OrbitaConfig.current.language) == .portuguese
   #expect(tr("Hello", "Olá") == (portuguese ? "Olá" : "Hello"))
   #expect(Widget.clock.title == (portuguese ? "Calendário" : "Calendar"))
   #expect(oneDecimal(0.1) == (portuguese ? "0,1" : "0.1"))
@@ -33,7 +33,7 @@ import Testing
 @Test func gregorianPreviewMatchesDetail() throws {
   let date = try #require(ISO8601DateFormatter().date(from: "2026-12-11T16:00:00Z"))
   let tokyo = Month(date, zone: try #require(TimeZone(identifier: "Asia/Tokyo")))
-  let pt = AppLanguage(ProcessInfo.processInfo.environment["ORBITA_LANGUAGE"]) == .portuguese
+  let pt = AppLanguage(OrbitaConfig.current.language) == .portuguese
   #expect(tokyo.fullDate == (pt ? "sábado, 12 de dezembro de 2026" : "Saturday, December 12, 2026"))
   #expect(tokyo.today == 12)
   #expect(tokyo.title == (pt ? "dezembro de 2026" : "December 2026"))
