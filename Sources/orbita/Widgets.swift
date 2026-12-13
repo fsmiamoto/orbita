@@ -24,6 +24,11 @@ enum Widget: String, CaseIterable {
     }
   }
   static let total = allCases.reduce(CGFloat.zero) { $0 + $1.width }
+
+  static func batterySymbol(level: Int, isCharging: Bool) -> String {
+    if isCharging { return "battery.100percent.bolt" }
+    return "battery.\(Int((Double(level) / 25).rounded()) * 25)percent"
+  }
 }
 
 struct Trace: View {
@@ -61,6 +66,9 @@ struct Trace: View {
 struct Widgets: View {
   @ObservedObject var data: Samples
   @ObservedObject var drawer: Drawer
+  private var batteryDescription: String {
+    [data.battery.map { "\($0)%" }, data.power].compactMap { $0 }.joined(separator: ", ")
+  }
   var status: Color {
     switch data.severity {
     case .critical: .red
@@ -77,6 +85,7 @@ struct Widgets: View {
           icon(item).frame(width: item.width, height: 30)
             .foregroundStyle(drawer.state.item == .widget(item) ? lavender : ivory)
         }.accessibilityLabel(item.title)
+          .accessibilityValue(Text(batteryDescription), isEnabled: item == .battery)
           .background(HoverSurface { drawer.hover(.widget(item), $0) })
       }
     }.buttonStyle(Touch()).font(.system(size: 16, weight: .medium))
@@ -97,7 +106,7 @@ struct Widgets: View {
     case .battery:
       HStack(spacing: 4) {
         if let level = data.battery {
-          Image(systemName: "battery.\(Int((Double(level) / 25).rounded()) * 25)percent")
+          Image(systemName: Widget.batterySymbol(level: level, isCharging: data.isCharging))
           Text("\(level)%").font(.system(size: 14, weight: .semibold, design: .rounded))
         } else {
           Text("—")

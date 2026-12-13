@@ -62,6 +62,7 @@ struct AudioSnapshot: Sendable {
   @Published private(set) var history: [Int?] = []
   @Published private(set) var severity: Severity = .normal
   @Published private(set) var battery: Int?
+  @Published private(set) var isCharging = false
   @Published private(set) var power: String?
   @Published private(set) var network: String?
   @Published private(set) var ip: String?
@@ -179,6 +180,7 @@ struct AudioSnapshot: Sendable {
         let revision = self?.request
         let info = await Task.detached(priority: .utility) { Details() }.value
         self?.battery = info.battery
+        self?.isCharging = info.isCharging
         self?.power = info.power
         self?.network = info.network
         self?.wifi = info.wifi
@@ -279,10 +281,9 @@ private actor Reader {
   }
 }
 
-let chargingLabel = tr("Charging", "Carregando")
-
 private struct Details: Sendable {
   var battery: Int?
+  var isCharging = false
   var power: String?
   var network: String?
   var wifi: Bool?
@@ -325,17 +326,17 @@ private struct Details: Sendable {
       {
         battery = current * 100 / capacity
       }
-      let charging = data[kIOPSIsChargingKey] as? Bool == true
+      isCharging = data[kIOPSIsChargingKey] as? Bool == true
       let draining = data[kIOPSPowerSourceStateKey] as? String == kIOPSBatteryPowerValue
-      if charging {
-        power = chargingLabel
+      if isCharging {
+        power = tr("Charging", "Carregando")
       } else if draining {
         power = tr("On battery", "Usando bateria")
       } else if data[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue {
         power = battery == 100 ? tr("Charged", "Carregada") : tr("Plugged in", "Na tomada")
       }
-      if charging || draining,
-        let minutes = data[charging ? kIOPSTimeToFullChargeKey : kIOPSTimeToEmptyKey] as? Int,
+      if isCharging || draining,
+        let minutes = data[isCharging ? kIOPSTimeToFullChargeKey : kIOPSTimeToEmptyKey] as? Int,
         minutes > 0
       {
         power?.append(String(format: " · %d:%02d", locale: appLocale, minutes / 60, minutes % 60))

@@ -35,11 +35,13 @@ enum Surface: Hashable {
       return
     }
     inside = true
+    guard hovered != item else { return }
     hovered = item
     pending?.cancel()
     guard !state.pinned else { return }
     pending = Task {
       do { try await Task.sleep(for: .milliseconds(190)) } catch { return }
+      guard !Task.isCancelled else { return }
       present(.peek(item))
     }
   }
@@ -69,6 +71,12 @@ enum Surface: Hashable {
     if stale(state.item) { dismiss() }
   }
   func click(_ item: Surface) {
+    switch item {
+    case .workspace: dismiss()
+    case .widget: togglePin(item)
+    }
+  }
+  func togglePin(_ item: Surface) {
     pending?.cancel()
     present(state == .pinned(item) ? .compact : .pinned(item))
   }

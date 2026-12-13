@@ -238,7 +238,8 @@ struct MetricsMenu: View {
         HStack(spacing: 14) {
           Label(
             item.title,
-            systemImage: item == .system ? "cpu" : item == .wifi ? "wifi" : "battery.75percent"
+            systemImage: item == .system ? "cpu" : item == .wifi ? "wifi"
+              : Widget.batterySymbol(level: data.battery ?? 75, isCharging: data.isCharging)
           )
           .foregroundStyle(lavender).fontWeight(.semibold).fixedSize()
           Spacer(minLength: 0)
@@ -386,7 +387,7 @@ struct MetricsMenu: View {
         let parts = data.power?.components(separatedBy: " · ") ?? []
         row(tr("Power", "Alimentação"), parts.first)
         row(
-          parts.first == chargingLabel
+          data.isCharging
             ? tr("Est. until full", "Até carga total") : tr("Est. remaining", "Tempo restante"),
           parts.count > 1 ? parts[1] : nil)
         row(tr("Health", "Saúde"), condition.healthLabel)

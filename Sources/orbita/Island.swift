@@ -118,8 +118,12 @@ struct Rail: View {
       HStack(spacing: 0) {
         ForEach(names, id: \.self) { name in
           Button {
-            select(name)
-            drawer.click(.workspace(name))
+            if NSEvent.modifierFlags.contains(.option) {
+              drawer.togglePin(.workspace(name))
+            } else {
+              drawer.click(.workspace(name))
+              select(name)
+            }
           } label: {
             Glyph(name: name)
           }.accessibilityLabel(name)

@@ -52,9 +52,9 @@ For direct executable launches, `ORBITA_LANGUAGE`, `ORBITA_REDUCE_MOTION` (`1` o
 
 ## Controls
 
-- **Panels** — Hover to peek, click to pin and click another item to switch. Click again or outside to dismiss. Esc works only when the panel receives the keypress.
-- **Workspaces** — Click to switch immediately. orbita shows occupied workspaces and the focused one in AeroSpace order. A dimmed list means AeroSpace is disconnected.
-- **Windows** — Click a window title to focus it. Reopen the panel to refresh the list. orbita reads names and titles locally without capturing window contents.
+- **Widgets** — Hover to peek, click to pin and click another widget to switch. Click again or outside to dismiss. Esc works only when the panel receives the keypress.
+- **Workspaces** — Hover to preview. Click to switch workspaces and close any open panel. orbita shows occupied workspaces and the focused one in AeroSpace order. A dimmed list means AeroSpace is disconnected.
+- **Windows** — Option-click a workspace to pin its window list without switching workspaces. Click a window title to focus it. Reopen the panel to refresh the list. orbita reads names and titles locally without capturing window contents.
 - **Wi-Fi** — Click **Wi-Fi Settings** to open System Settings.
 - **Audio** — Choose a default output or drag the volume slider. Volume changes on release. Some outputs have fixed volume. The input is read-only.
 
@@ -64,7 +64,7 @@ A dash or gap means a reading is unavailable. History stays in memory until you 
 
 - **Performance** — The graph shows 40 CPU samples, about one per second. CPU or GPU usage of at least 80% turns it yellow, then red after 20 seconds. Critical memory pressure also turns it red. GPU data depends on IOAccelerator. RAM estimates include nonpurgeable internal, wired and compressed pages. Process CPU percentages use one core as the baseline and can exceed 100%.
 - **Wi-Fi** — Link rate measures the wireless connection. Traffic includes all data on the interface. The download graph restarts when opened and scales to the recent peak. macOS may hide the network name. orbita never requests location or scans for networks.
-- **Battery** — The graph tracks up to 40 minutes of charge at one sample per minute. Health, cycle count and time estimates depend on hardware and macOS.
+- **Battery** — A lightning bolt appears only while the Mac is charging. The graph tracks up to 40 minutes of charge at one sample per minute. Health, cycle count and time estimates depend on hardware and macOS.
 - **Audio** — CoreAudio reports device information without recording. Audio, battery and network summaries refresh about every three seconds.
 - **Clock** — The calendar uses local time. Tokyo and São Paulo use their own time zones. orbita reads no calendar events.
 

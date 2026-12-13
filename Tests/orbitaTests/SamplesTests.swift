@@ -2,6 +2,12 @@ import Testing
 
 @testable import orbita
 
+@Test func batterySymbolShowsActiveCharging() {
+  #expect(Widget.batterySymbol(level: 22, isCharging: true) == "battery.100percent.bolt")
+  #expect(Widget.batterySymbol(level: 22, isCharging: false) == "battery.25percent")
+  #expect(Widget.batterySymbol(level: 100, isCharging: false) == "battery.100percent")
+}
+
 @Test func loadThresholds() {
   var monitor = LoadMonitor()
   #expect(monitor.update(cpu: 79, gpu: 79, pressure: false, at: 0) == .normal)
@@ -22,6 +28,7 @@ import Testing
   let samples = Samples { _ in Issue.record("Unexpected volume write") }
   #expect(samples.network == nil && samples.wifi == nil && samples.ip == nil)
   #expect(samples.battery == nil && samples.power == nil)
+  #expect(!samples.isCharging)
   #expect(samples.output == nil && samples.volume == nil && samples.muted == nil)
   for second in 0..<40 {
     samples.record(cpu: second, gpu: 85, ram: 50, pressure: false, at: Double(second))

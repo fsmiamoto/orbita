@@ -22,14 +22,48 @@ import Testing
   drawer.island(false)
   try await Task.sleep(for: .milliseconds(230))
   #expect(drawer.state == .pinned(widget) && drawer.reserved == 174)
-  drawer.click(space)
+  drawer.togglePin(space)
   #expect(drawer.state == .pinned(space))
-  drawer.click(space)
+  drawer.togglePin(space)
   #expect(drawer.state == .compact)
   drawer.hover(space, true)
   drawer.dismiss()
   try await Task.sleep(for: .milliseconds(300))
   #expect(drawer.state == .compact && drawer.reserved == 0)
+}
+
+@Test @MainActor func workspaceClickCancelsPendingPeekUntilReentry() async throws {
+  let drawer = Drawer()
+  let space = Surface.workspace("Term")
+  drawer.hover(space, true)
+  drawer.click(space)
+  #expect(drawer.state == .compact)
+  drawer.hover(space, true)
+  try await Task.sleep(for: .milliseconds(250))
+  #expect(drawer.state == .compact && drawer.reserved == 0)
+
+  drawer.hover(space, false)
+  drawer.hover(space, true)
+  try await Task.sleep(for: .milliseconds(250))
+  #expect(drawer.state == .peek(space))
+  drawer.click(space)
+  #expect(drawer.state == .compact)
+  drawer.hover(space, true)
+  try await Task.sleep(for: .milliseconds(300))
+  #expect(drawer.state == .compact && drawer.reserved == 0)
+}
+
+@Test @MainActor func workspaceClickDismissesPinnedPanel() {
+  let drawer = Drawer()
+  let space = Surface.workspace("Term")
+  drawer.click(.widget(.wifi))
+  #expect(drawer.state == .pinned(.widget(.wifi)))
+  drawer.click(space)
+  #expect(drawer.state == .compact)
+  drawer.togglePin(space)
+  #expect(drawer.state == .pinned(space))
+  drawer.click(.workspace("Mail"))
+  #expect(drawer.state == .compact)
 }
 
 @Test @MainActor func disconnectCancelsWorkspaceIntentOnly() async throws {
@@ -39,7 +73,7 @@ import Testing
   drawer.reconcile(MapState())
   try await Task.sleep(for: .milliseconds(250))
   #expect(drawer.state == .compact)
-  drawer.click(space)
+  drawer.togglePin(space)
   drawer.reconcile(MapState(names: ["Mail"], focus: "Mail", online: true))
   #expect(drawer.state == .compact)
   drawer.click(.widget(.battery))
