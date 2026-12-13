@@ -53,6 +53,10 @@ import Testing
   try """
   [svgs]
   Linked = "icon.svg"
+  Absolute = "\(directory.path)/icon.svg"
+  DoubleSlash = "/\(package.path)/icon.svg"
+  MissingParent = "\(package.path)/missing/../icon.svg"
+  EmbeddedNul = "icon.svg\0ignored"
   Dangling = "gone.svg"
   Folder = "folder.svg"
   """.write(to: package.appendingPathComponent("config.toml"), atomically: true, encoding: .utf8)
@@ -68,5 +72,9 @@ import Testing
       at: directory.appendingPathComponent(name), withDestinationURL: target)
   }
   let images = LocalSVG.load(OrbitaConfig(directory: directory).svgs)
-  #expect(images.keys.sorted() == ["Linked"])
+  #expect(images.keys.sorted() == ["Absolute", "Linked"])
+  let override = OrbitaConfig(
+    directory: directory, environment: ["ORBITA_SVGS": #"{"Linked":"\#(directory.path)/icon.svg"}"#])
+  #expect(override.svgs["Linked"] == directory.appendingPathComponent("icon.svg").path)
+  #expect(LocalSVG.load(override.svgs).isEmpty)
 }
