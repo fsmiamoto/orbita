@@ -73,7 +73,9 @@ struct MapState: Equatable {
     guard map != next else { return }
     let count = max(1, next.names.count)
     let resizedMap = next.names.count != map.names.count
+    let switched = map.online && next.online && map.focus != next.focus
     map = next
+    if switched { focusChanged() }
     guard resizedMap else { return }
     shrink?.cancel()
     if count < reservedCount {
@@ -89,6 +91,7 @@ struct MapState: Equatable {
     }
   }
   var resized: () -> Void = {}
+  var focusChanged: () -> Void = {}
   static let binary: String = {
     if let path = ProcessInfo.processInfo.environment["ORBITA_AEROSPACE"] { return path }
     // Finder and launchd don't usually include Homebrew in PATH.

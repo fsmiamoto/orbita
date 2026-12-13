@@ -14,6 +14,8 @@ Run `command -v orbita` and add that path to the existing `after-startup-command
 after-startup-command = ['exec-and-forget /opt/homebrew/bin/orbita']
 ```
 
+To start with Auto-hide enabled, append ` --auto-hide` after the executable path inside the quotes.
+
 ## Configuration
 
 Create `~/.config/orbita/config.toml`. Quit and reopen orbita after changes. The app reads the file once at startup, including when launched from Finder or AeroSpace.
@@ -52,6 +54,7 @@ For direct executable launches, `ORBITA_LANGUAGE`, `ORBITA_REDUCE_MOTION` (`1` o
 
 ## Controls
 
+- **Auto-hide** — Right-click the bar and toggle **Auto-hide** for this session, or launch the app with `--auto-hide`. Switching workspaces shows the bar for 1.5 seconds. Move the pointer to the top edge near the center of the screen to bring the bar back. Pinned panels stay visible until dismissed.
 - **Widgets** — Hover to peek, click to pin and click another widget to switch. Click again or outside to dismiss. Esc works only when the panel receives the keypress.
 - **Workspaces** — Hover to preview. Click to switch workspaces and close any open panel. orbita shows occupied workspaces and the focused one in AeroSpace order. A dimmed list means AeroSpace is disconnected.
 - **Windows** — Option-click a workspace to pin its window list without switching workspaces. Click a window title to focus it. Reopen the panel to refresh the list. orbita reads names and titles locally without capturing window contents.

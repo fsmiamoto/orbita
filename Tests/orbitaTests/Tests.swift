@@ -50,6 +50,28 @@ private actor DelayedMaps {
   }
 }
 
+@Test @MainActor func onlyWorkspaceSwitchesNotifyFocusChanges() async {
+  let replies = DelayedMaps()
+  let spaces = Spaces { _ in await replies.fetch() }
+  var changes = 0
+  spaces.focusChanged = { changes += 1 }
+  func refresh(_ names: [String], focus: String) async {
+    let task = spaces.refresh()
+    await replies.finish(MapState(names: names, focus: focus, online: true))
+    await task?.value
+  }
+
+  await refresh(["A", "B"], focus: "A")
+  #expect(changes == 0)
+  spaces.focused("B")
+  #expect(changes == 1)
+  spaces.focused("B")
+  await refresh(["A", "B", "C"], focus: "B")
+  #expect(changes == 1)
+  await refresh(["A", "B", "C"], focus: "C")
+  #expect(changes == 2)
+}
+
 @Test @MainActor func overlappingRefresh() async {
   let replies = DelayedMaps()
   let spaces = Spaces { _ in await replies.fetch() }

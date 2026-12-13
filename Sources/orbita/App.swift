@@ -4,8 +4,56 @@ final class Panel: NSPanel {
   override var canBecomeKey: Bool { false }
   override var canBecomeMain: Bool { false }
   var dismiss: () -> Void = {}
+  var isPinned: () -> Bool = { false }
+  private var showingMenu = false
+  private var autoHide = AutoHide()
+  private var autoHideTask: Task<Void, Never>?
+
+  @objc func toggleAutoHide() {
+    if let autoHideTask {
+      autoHideTask.cancel()
+      self.autoHideTask = nil
+      updateVisibility()
+    } else {
+      // A hidden panel must pass clicks through, so its tracking areas can't wake it.
+      autoHideTask = Task { [weak self] in
+        while !Task.isCancelled, self != nil {
+          self?.updateVisibility()
+          try? await Task.sleep(for: .milliseconds(80))
+        }
+      }
+    }
+  }
+
+  func workspaceChanged() {
+    if autoHideTask != nil { updateVisibility(workspaceChanged: true) }
+  }
+
+  private func updateVisibility(workspaceChanged: Bool = false) {
+    let wasHidden = autoHide.hidden
+    autoHide.update(
+      enabled: autoHideTask != nil, pointer: NSEvent.mouseLocation, frame: frame,
+      heldOpen: showingMenu || isPinned(), now: ProcessInfo.processInfo.systemUptime,
+      workspaceChanged: workspaceChanged)
+    guard autoHide.hidden != wasHidden else { return }
+    if autoHide.hidden { dismiss() }
+    ignoresMouseEvents = autoHide.hidden
+    let reduce = OrbitaConfig.current.reduceMotion
+      || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = reduce ? 0 : 0.12
+      animator().alphaValue = autoHide.hidden ? 0 : 1
+    }
+  }
+
   func contextMenu() -> NSMenu {
     let menu = NSMenu()
+    let hide = menu.addItem(
+      withTitle: tr("Auto-hide", "Ocultar automaticamente"),
+      action: #selector(toggleAutoHide), keyEquivalent: "")
+    hide.target = self
+    hide.state = autoHideTask == nil ? .off : .on
+    menu.addItem(.separator())
     let quit = menu.addItem(
       withTitle: tr("Quit orbita", "Sair do orbita"),
       action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
@@ -22,6 +70,8 @@ final class Panel: NSPanel {
       return
     }
     dismiss()
+    showingMenu = true
+    defer { showingMenu = false }
     let menu = contextMenu()
     NSMenu.popUpContextMenu(menu, with: event, for: contentView!)
   }
@@ -54,6 +104,7 @@ final class Panel: NSPanel {
       contentRect: .zero, styleMask: [.nonactivatingPanel, .borderless], backing: .buffered,
       defer: false)
     panel.dismiss = { [weak self] in self?.drawer.dismiss() }
+    panel.isPinned = { [weak self] in self?.drawer.state.pinned == true }
     panel.acceptsMouseMovedEvents = true
     panel.isOpaque = false
     panel.backgroundColor = .clear
@@ -69,6 +120,7 @@ final class Panel: NSPanel {
       signals.append(source)
     }
     spaces.resized = { [weak self] in self?.layout() }
+    spaces.focusChanged = { [weak self] in self?.panel.workspaceChanged() }
     drawer.resize = { [weak self] in self?.layout() }
     outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) {
       [weak self] _ in
@@ -79,6 +131,7 @@ final class Panel: NSPanel {
     spaces.start()
     layout()
     panel.orderFrontRegardless()
+    if CommandLine.arguments.contains("--auto-hide") { panel.toggleAutoHide() }
   }
   func applicationDidChangeScreenParameters(_ notification: Notification) {
     if panel != nil { layout() }
