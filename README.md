@@ -31,6 +31,6 @@ orbita
 ```
 
 For the optional music widget, run `brew install media-control` and restart orbita.
-For queue controls in Chrome, see [YouTube Music](docs/guide.md#youtube-music).
+One optional [browser extension](docs/guide.md#browser-extension) adds YouTube Music controls and unread Devin bot previews in Brave or Chrome.
 
 Right-click the bar to quit. [Startup and configuration](docs/guide.md)

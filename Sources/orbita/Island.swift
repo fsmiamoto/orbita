@@ -145,6 +145,7 @@ struct Island: View {
   let samples: Samples
   let metrics: Metrics
   let music: Music
+  let devin: Devin
   var map: MapState { spaces.map }
   @Environment(\.accessibilityReduceMotion) var systemReduce
   private var reduce: Bool { systemReduce || noMotion }
@@ -159,7 +160,7 @@ struct Island: View {
           .disabled(!map.online)
 
         Color.clear.frame(width: gap)
-        Widgets(data: samples, drawer: drawer)
+        Widgets(data: samples, drawer: drawer, devin: devin)
       }.padding(.horizontal, 13).frame(maxWidth: .infinity, alignment: .trailing).frame(
         height: height)
       ZStack {
@@ -187,6 +188,7 @@ struct Island: View {
     case .workspace(let name):
       SpaceContext(name: name, pinned: pinned, dismiss: drawer.dismiss)
     case .widget(.sound): SoundMenu(data: samples, pinned: pinned)
+    case .widget(.devin): DevinMenu(devin: devin, pinned: pinned, dismiss: drawer.dismiss)
     case .widget(.music): MusicMenu(music: music, pinned: pinned)
     case .widget(let widget):
       MetricsMenu(item: widget, data: samples, metrics: metrics, pinned: pinned)

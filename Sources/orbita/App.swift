@@ -90,10 +90,12 @@ final class Panel: NSPanel {
   let metrics = Metrics()
   let samples = Samples()
   let music = Music()
+  let devin = Devin()
   var outside: Any?
   var geometry: CGSize = .zero
   var signals: [DispatchSourceSignal] = []
   func applicationWillTerminate(_ notification: Notification) {
+    devin.stop()
     music.stop()
     spaces.stop()
   }
@@ -136,6 +138,7 @@ final class Panel: NSPanel {
     layout()
     panel.orderFrontRegardless()
     music.start()
+    devin.start()
     if CommandLine.arguments.contains("--auto-hide") { panel.toggleAutoHide() }
   }
   func applicationDidChangeScreenParameters(_ notification: Notification) {
@@ -158,7 +161,7 @@ final class Panel: NSPanel {
       let host = NSHostingView(
         rootView: Island(
           height: h, gap: gap, spaces: spaces, drawer: drawer, samples: samples, metrics: metrics,
-          music: music
+          music: music, devin: devin
         ).modifier(BarTheme(config: .current)))
       host.sizingOptions = []
       panel.contentView = host

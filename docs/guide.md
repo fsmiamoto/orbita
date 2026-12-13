@@ -96,26 +96,46 @@ For direct executable launches, `ORBITA_LANGUAGE`, `ORBITA_REDUCE_MOTION` (`1` o
 - **Music** — Install [media-control](https://github.com/ungive/media-control) with `brew install media-control` and restart orbita. Hover over the music note to see the current track and artist. Click to see album art, follow playback progress when timing is available and control the active macOS media session (previous, play/pause, next). Available controls and artwork depend on the player. Orbita listens for playback changes while running and keeps the current track and a thumbnail in memory. It stores no listening history.
 - **Audio** — Choose a default output or drag the volume slider. Volume changes on release. Some outputs have fixed volume. The input is read-only.
 
-### YouTube Music
+### Browser extension
 
-To try the queue panel with a local build, run these commands from the repository root.
+One optional [Orbita extension](../Browser/Orbita) connects both YouTube Music and Devin. Quit the running copy of orbita, then run these commands from the repository root.
 
 ```sh
 make app
-./scripts/install-youtube-music
+./scripts/install-browser
 open .build/orbita.app
 ```
 
-Quit any older orbita instance first. In Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and choose [Browser/YouTubeMusic](../Browser/YouTubeMusic). Reload any open YouTube Music tabs and play a song.
+In Brave or Chrome, open `brave://extensions` or `chrome://extensions` and enable **Developer mode**. Click **Load unpacked** and choose the folder printed by the installer. If you already have **Orbita · YouTube Music**, click **Reload** on that extension instead. The extension keeps the same ID. Reload existing tabs for the two sites.
+
+The extension runs only on `music.youtube.com` and `app.devin.ai`. Each widget gets updates through a separate local [Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) connection. Either site can be used on its own.
+
+### YouTube Music
 
 Click the note to see up to three upcoming songs. Select one to play it, drag the progress bar to seek or click the thumb to toggle a like on your signed-in account. YouTube Music starts pinned so a video in another tab won't take over the controls. Unpin it to follow the macOS media session when `media-control` is available. Closing the music tab restores the standard player.
 
-The extension runs on `music.youtube.com`. It reads the visible player and queue and sends updates to orbita over a local [Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) connection. Orbita fetches thumbnails from Google image hosts and keeps the current queue in memory. YouTube layout changes can affect the controls.
+The extension reads the visible player and queue. Orbita fetches thumbnails from Google image hosts and keeps the current queue in memory. YouTube layout changes can affect the controls.
 
-To remove it, remove the extension in Chrome, delete the following two files and restart orbita.
+### Devin
+
+Open [Devin Home](https://app.devin.ai/) and leave the tab open with **Your Bots** visible. You can switch to other tabs.
+
+The badge counts bots with unread messages in that section. Hover for the first preview, click to pin the list, then click a bot to open it in a new tab in the same browser. An empty list means no unread cards were found. A dim icon means the home page is disconnected. If you use multiple organizations, the most recently focused connected home supplies the list.
+
+The extension reads up to 32 unread cards under the English **Your Bots** heading. The count excludes sessions, pull requests and bots outside that section. It does not determine whether a reply is needed. The page layout, background tab suspension and the freshness of the home page can affect the result.
+
+Only bot IDs, names and short previews go to the local app. Orbita keeps them in memory and clears them on disconnect.
+
+### Removing the extension
+
+Remove Orbita from the browser, delete the files below and restart orbita. On macOS, [Brave uses Chrome’s native host directory](https://brave.github.io/bravebot/customize/mcp/brave/).
 
 - `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/app.orbita.youtube_music.json`
+- `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/app.orbita.devin.json`
 - `~/Library/Application Support/orbita/youtube-music-host`
+- `~/Library/Application Support/orbita/devin-host`
+
+The installer also copies the extension to `~/Library/Application Support/orbita/Browser` or reuses the existing `YouTubeMusic` folder there. You can delete that copy after removing the extension.
 
 ## Reading the widgets
 
@@ -130,6 +150,7 @@ A dash or gap means a reading is unavailable. History stays in memory until you 
 ## Development
 
 - `swift run` previews the bar below the notch. Press **Ctrl-C** to quit.
+- `node --test Browser/test.cjs` checks the extension with Playwright and its Chromium installed. It uses local fixtures.
 - `make test` runs Swift Testing with Xcode or the standalone Command Line Tools.
 - `make app` builds `.build/orbita.app` with an ad hoc signature. Open it with `open .build/orbita.app`.
 - `make install` copies the app to `~/Applications` for a local install without Homebrew.

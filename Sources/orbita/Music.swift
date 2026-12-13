@@ -173,7 +173,7 @@ struct MusicFeed {
   @Published private(set) var youtubePinned = true
   private var thumbnails: [URL: CGImage] = [:]
   private var downloads: [URL: Task<Void, Never>] = [:]
-  private lazy var bridge = YouTubeBridge { [weak self] in self?.receiveYouTube($0) }
+  private lazy var bridge = BrowserBridge(.youtubeMusic) { [weak self] in self?.receiveYouTube($0) }
   var youtubeAvailable: Bool { browser != nil }
 
   var youtube: YouTubeSnapshot? {
@@ -217,7 +217,7 @@ struct MusicFeed {
   }
 
   func start() {
-    if YouTubeBridge.installed { bridge.start() }
+    if BrowserFeed.youtubeMusic.installed { bridge.start() }
     startStream()
   }
 

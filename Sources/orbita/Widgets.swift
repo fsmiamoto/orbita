@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum Widget: String, CaseIterable {
+  case devin = "Devin"
   case system = "Performance"
   case wifi = "Wi-Fi"
   case music = "Music"
@@ -10,7 +11,7 @@ enum Widget: String, CaseIterable {
   var title: String {
     switch self {
     case .system: tr(rawValue, "Desempenho")
-    case .wifi: rawValue
+    case .wifi, .devin: rawValue
     case .music: tr(rawValue, "Música")
     case .sound: tr(rawValue, "Som")
     case .battery: tr(rawValue, "Bateria")
@@ -19,6 +20,7 @@ enum Widget: String, CaseIterable {
   }
   var width: CGFloat {
     switch self {
+    case .devin: 52
     case .system: 66
     case .wifi, .music, .sound: 35
     case .battery: 76
@@ -26,7 +28,11 @@ enum Widget: String, CaseIterable {
     }
   }
   static let visible = allCases.filter {
-    $0 != .music || Music.binary != nil || YouTubeBridge.installed
+    switch $0 {
+    case .devin: BrowserFeed.devin.installed
+    case .music: Music.binary != nil || BrowserFeed.youtubeMusic.installed
+    default: true
+    }
   }
   static let total = visible.reduce(CGFloat.zero) { $0 + $1.width }
 
@@ -72,6 +78,7 @@ struct Widgets: View {
   @Environment(\.barColors) private var palette
   @ObservedObject var data: Samples
   @ObservedObject var drawer: Drawer
+  @ObservedObject var devin: Devin
   private var batteryDescription: String {
     [data.battery.map { "\($0)%" }, data.power].compactMap { $0 }.joined(separator: ", ")
   }
@@ -91,6 +98,7 @@ struct Widgets: View {
           icon(item).frame(width: item.width, height: 30)
             .foregroundStyle(drawer.state.item == .widget(item) ? palette.accent : palette.foreground)
         }.accessibilityLabel(item.title)
+          .accessibilityValue(Text(devin.summary), isEnabled: item == .devin)
           .accessibilityValue(Text(batteryDescription), isEnabled: item == .battery)
           .background(HoverSurface { drawer.hover(.widget(item), $0) })
       }
@@ -98,6 +106,15 @@ struct Widgets: View {
   }
   @ViewBuilder func icon(_ item: Widget) -> some View {
     switch item {
+    case .devin:
+      HStack(spacing: 4) {
+        BotGlyph().opacity(devin.snapshot == nil ? 0.45 : 1)
+        if let count = devin.snapshot?.bots.count, count > 0 {
+          Text(String(count)).font(.system(size: 11, weight: .bold, design: .rounded))
+            .foregroundStyle(palette.onAccent).padding(.horizontal, 4)
+            .frame(minWidth: 17, minHeight: 17).background(palette.accent, in: Capsule())
+        }
+      }
     case .system: Trace(history: data.history, color: status).frame(width: 52, height: 22)
     case .wifi:
       Image(systemName: data.wifi.map { $0 ? "wifi" : "wifi.slash" } ?? "wifi.exclamationmark")
