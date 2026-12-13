@@ -73,7 +73,7 @@ struct Widgets: View {
     switch data.severity {
     case .critical: .red
     case .warning: .yellow
-    case .normal: lavender
+    case .normal: accent.color
     }
   }
   var body: some View {
@@ -83,7 +83,7 @@ struct Widgets: View {
           drawer.click(.widget(item))
         } label: {
           icon(item).frame(width: item.width, height: 30)
-            .foregroundStyle(drawer.state.item == .widget(item) ? lavender : ivory)
+            .foregroundStyle(drawer.state.item == .widget(item) ? accent.color : ivory)
         }.accessibilityLabel(item.title)
           .accessibilityValue(Text(batteryDescription), isEnabled: item == .battery)
           .background(HoverSurface { drawer.hover(.widget(item), $0) })

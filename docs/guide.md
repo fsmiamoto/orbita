@@ -24,6 +24,9 @@ Create `~/.config/orbita/config.toml`. Quit and reopen orbita after changes. The
 language = "en-US"
 reduce_motion = false
 
+[colors]
+accent = "#DFADB8"
+
 [svgs]
 ChatGPT = "chatgpt.svg"
 Bots = "icons/bots.svg"
@@ -35,11 +38,13 @@ Term = "terminal.fill"
 
 All settings are optional. Put top-level settings before the tables. Use `pt-BR` for Brazilian Portuguese; English (US) is the default and fallback. The clock always uses 24-hour time. macOS Reduce Motion takes precedence.
 
+Set `accent` to a quoted `"#RRGGBB"` color to replace lavender across the bar and panels. Choose a color that stands out against black. The focused workspace icon and today’s date automatically switch between black and white on a custom accent. Missing or invalid values keep the default lavender. Yellow and red performance alerts stay unchanged.
+
 Workspace icons come from your configuration. Use an SVG file in `[svgs]` or an SF Symbol name in `[symbols]`. If both are set, orbita tries the SVG first. Without a valid icon, it shows the first character of the workspace name in uppercase.
 
 Use exact, case-sensitive workspace names. Quote names containing spaces, dots or non-ASCII characters. SVG paths are relative to `~/.config/orbita/` or absolute. Use trusted local files only.
 
-The file supports a small TOML subset: one assignment per line, single- or double-quoted strings, booleans, comments and the two tables shown above. Unknown settings and malformed lines are ignored. Missing or unreadable files and files larger than 64 KiB use defaults.
+The file supports a small TOML subset: one assignment per line, single- or double-quoted strings, booleans, comments and the tables shown above. Unknown settings and malformed lines are ignored. Missing or unreadable files and files larger than 64 KiB use defaults.
 
 ### Environment overrides
 
@@ -52,7 +57,7 @@ For direct executable launches, `ORBITA_LANGUAGE`, `ORBITA_REDUCE_MOTION` (`1` o
 - Use up to 128 paths and 4,096 commands in total. Use M/L/H/V/C/S/Q/T/Z in either case. Convert arcs to curves and flatten groups and transforms.
 - Use unitless numbers with magnitude up to 100,000 and viewBox dimensions of at least 0.01. Control points can extend up to eight times the longest viewBox side beyond the box. Stroke width can reach twice that side.
 - Optional attributes include numeric width and height, fill, stroke, fill-rule, stroke-width, stroke-linecap and stroke-linejoin. Colors can be `none`, `currentColor`, black, white, #RGB or #RRGGBB.
-- Core Graphics scales the artwork proportionally into an 18 pt square. All paint becomes one mask, ivory at rest and dark over lavender. Use transparency for cutouts.
+- Core Graphics scales the artwork proportionally into an 18 pt square. All paint becomes one mask, ivory at rest and tinted for contrast on the active workspace. Use transparency for cutouts.
 
 ## Controls
 

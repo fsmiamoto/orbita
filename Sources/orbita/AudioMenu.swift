@@ -25,7 +25,7 @@ struct SoundMenu: View {
         HStack(spacing: 18) {
           VStack(alignment: .leading, spacing: 8) {
             Label(tr("Output", "Saída"), systemImage: "speaker.wave.2.fill").foregroundStyle(
-              lavender)
+              accent.color)
             Text(data.output ?? tr("Unavailable", "Indisponível"))
               .font(.system(size: 20, weight: .semibold, design: .rounded))
               .minimumScaleFactor(0.75).truncationMode(.middle)
@@ -38,7 +38,7 @@ struct SoundMenu: View {
           Divider().frame(height: 126)
           VStack(alignment: .leading, spacing: 8) {
             Text(heading)
-              .foregroundStyle(lavender)
+              .foregroundStyle(accent.color)
             choices.frame(height: 92, alignment: .top)
             Label(routes?.input ?? tr("Unavailable", "Indisponível"), systemImage: "mic")
               .foregroundStyle(ivory.opacity(0.75)).truncationMode(.middle)
@@ -55,7 +55,7 @@ struct SoundMenu: View {
         }
       } else {
         HStack(spacing: 16) {
-          Label(tr("Sound", "Som"), systemImage: "speaker.wave.2.fill").foregroundStyle(lavender)
+          Label(tr("Sound", "Som"), systemImage: "speaker.wave.2.fill").foregroundStyle(accent.color)
           Text(data.output ?? tr("Unavailable", "Indisponível")).truncationMode(.middle)
           Spacer(minLength: 0)
           Text(level).monospacedDigit().layoutPriority(1)
@@ -63,7 +63,7 @@ struct SoundMenu: View {
       }
     }
     .font(.system(size: 13, weight: .medium)).lineLimit(1)
-    .foregroundStyle(ivory).tint(lavender)
+    .foregroundStyle(ivory).tint(accent.color)
     .padding(.horizontal, 20).frame(width: 530, height: pinned ? 174 : 44)
   }
 
@@ -78,12 +78,12 @@ struct SoundMenu: View {
             } label: {
               HStack(spacing: 8) {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                  .foregroundStyle(selected ? lavender : ivory.opacity(0.5))
+                  .foregroundStyle(selected ? accent.color : ivory.opacity(0.5))
                 Text(output.name).truncationMode(.middle)
                 Spacer(minLength: 0)
               }.padding(.horizontal, 8).frame(height: 29)
                 .background(
-                  lavender.opacity(selected ? 0.13 : 0), in: RoundedRectangle(cornerRadius: 8))
+                  accent.color.opacity(selected ? 0.13 : 0), in: RoundedRectangle(cornerRadius: 8))
             }.buttonStyle(Touch()).disabled(selected || data.switchingOutput)
               .accessibilityAddTraits(selected ? .isSelected : [])
           }

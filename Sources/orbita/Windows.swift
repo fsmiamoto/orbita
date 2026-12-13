@@ -98,12 +98,12 @@ private struct WindowList: View {
   var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: 10) {
-        Image(systemName: "macwindow.on.rectangle").foregroundStyle(lavender)
+        Image(systemName: "macwindow.on.rectangle").foregroundStyle(accent.color)
         Text(name).fontWeight(.semibold).layoutPriority(1)
         Text(summary).foregroundStyle(.secondary).fixedSize()
         Spacer(minLength: 0)
         Text(failed ? tr("Couldn’t focus window", "Não foi possível focar a janela") : apps)
-          .foregroundStyle(lavender)
+          .foregroundStyle(accent.color)
       }.padding(.horizontal, 9).frame(height: 44)
       if pinned {
         ScrollView {
@@ -119,7 +119,7 @@ private struct WindowList: View {
                   Text(row.label).fontWeight(.medium).frame(width: 132, alignment: .leading)
                   Text(row.caption).foregroundStyle(.secondary).truncationMode(.middle)
                   Spacer(minLength: 0)
-                  Image(systemName: "arrow.up.forward").foregroundStyle(lavender)
+                  Image(systemName: "arrow.up.forward").foregroundStyle(accent.color)
                 }.padding(.horizontal, 10).frame(height: 36)
                   .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
               }.accessibilityHint(tr("Focus window \(row.id)", "Focar a janela \(row.id)"))

@@ -58,7 +58,7 @@ struct ClockMenu: View {
       } else {
         Text(Month(date).fullDate).bold()
         Spacer()
-        Text(time).foregroundStyle(lavender)
+        Text(time).foregroundStyle(accent.color)
       }
     }.monospacedDigit().lineLimit(1)
   }
@@ -76,7 +76,7 @@ struct ClockMenu: View {
         GridRow {
           ForEach(0..<7) { index in
             Text(month.weekdays[index].prefix(1).uppercased(with: appLocale))
-              .foregroundStyle(lavender).accessibilityLabel(month.weekdays[index])
+              .foregroundStyle(accent.color).accessibilityLabel(month.weekdays[index])
           }
         }
         ForEach(0..<((month.days.count + 6) / 7), id: \.self) { week in
@@ -85,8 +85,8 @@ struct ClockMenu: View {
               let i = week * 7 + column
               let day = i < month.days.count ? month.days[i] : nil
               Text(day.map(String.init) ?? "").frame(width: 22, height: 19)
-                .foregroundStyle(day == month.today ? ink : ivory)
-                .background(day == month.today ? lavender : .clear, in: Capsule())
+                .foregroundStyle(day == month.today ? accent.foreground : ivory)
+                .background(day == month.today ? accent.color : .clear, in: Capsule())
             }
           }
         }

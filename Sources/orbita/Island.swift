@@ -1,7 +1,27 @@
 import SwiftUI
 
-let lavender = Color(red: 0.776, green: 0.706, blue: 1)
-let ink = Color(red: 0.086, green: 0.063, blue: 0.129)
+struct Accent {
+  let color: Color
+  let foreground: Color
+
+  init(rgb: UInt32?) {
+    guard let rgb else {
+      color = Color(red: 0.776, green: 0.706, blue: 1)
+      foreground = Color(red: 0.086, green: 0.063, blue: 0.129)
+      return
+    }
+    let resolved = Color.Resolved(
+      red: Float((rgb >> 16) & 0xff) / 255, green: Float((rgb >> 8) & 0xff) / 255,
+      blue: Float(rgb & 0xff) / 255)
+    color = Color(resolved)
+    // Pick the higher contrast foreground for the workspace icon and today's date.
+    let luminance =
+      0.2126 * resolved.linearRed + 0.7152 * resolved.linearGreen + 0.0722 * resolved.linearBlue
+    foreground = (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05) ? .black : .white
+  }
+}
+
+let accent = Accent(rgb: OrbitaConfig.current.accent)
 let ivory = Color(red: 0.965, green: 0.957, blue: 1)
 
 private let noMotion = OrbitaConfig.current.reduceMotion
@@ -114,7 +134,7 @@ struct Rail: View {
         x: -position + width / 2)
     return ZStack(alignment: .trailing) {
       if names.isEmpty { Image(systemName: "rectangle.slash").frame(width: 33) }
-      tile.foregroundStyle(lavender)
+      tile.foregroundStyle(accent.color)
       HStack(spacing: 0) {
         ForEach(names, id: \.self) { name in
           Button {
@@ -132,7 +152,7 @@ struct Rail: View {
       }.foregroundStyle(ivory.opacity(0.87)).buttonStyle(Touch())
       HStack(spacing: 0) {
         ForEach(names, id: \.self) { Glyph(name: $0) }
-      }.foregroundStyle(ink).compositingGroup().mask(alignment: .trailing) { tile }
+      }.foregroundStyle(accent.foreground).compositingGroup().mask(alignment: .trailing) { tile }
         .allowsHitTesting(false).accessibilityHidden(true)
     }
   }

@@ -241,7 +241,7 @@ struct MetricsMenu: View {
             systemImage: item == .system ? "cpu" : item == .wifi ? "wifi"
               : Widget.batterySymbol(level: data.battery ?? 75, isCharging: data.isCharging)
           )
-          .foregroundStyle(lavender).fontWeight(.semibold).fixedSize()
+          .foregroundStyle(accent.color).fontWeight(.semibold).fixedSize()
           Spacer(minLength: 0)
           switch item {
           case .system:
@@ -304,7 +304,7 @@ struct MetricsMenu: View {
 
   private func headline(_ label: String, _ value: String, _ caption: String) -> some View {
     VStack(alignment: .leading, spacing: 5) {
-      Text(label).foregroundStyle(lavender)
+      Text(label).foregroundStyle(accent.color)
       Text(value).font(.system(size: 26, weight: .semibold, design: .rounded))
         .minimumScaleFactor(0.72).truncationMode(.middle)
       Text(caption).foregroundStyle(ivory.opacity(0.75))
@@ -318,7 +318,7 @@ struct MetricsMenu: View {
         headline(
           tr("CPU · recent activity", "CPU · atividade recente"), percent(data.cpu),
           "GPU  \(percent(data.gpu))    ·    RAM  \(percent(data.ram))")
-        Trace(history: data.history, color: lavender).frame(height: 48)
+        Trace(history: data.history, color: accent.color).frame(height: 48)
       case .wifi:
         let signal = data.wifi == false ? nil : link.signal
         headline(
@@ -361,7 +361,7 @@ struct MetricsMenu: View {
           Text(tr("Top CPU", "Mais CPU"))
           Spacer()
           Text(tr("% of one core", "% de um núcleo"))
-        }.foregroundStyle(lavender)
+        }.foregroundStyle(accent.color)
         if let processes, !processes.isEmpty {
           ForEach(processes.indices, id: \.self) { i in
             row(processes[i].name, oneDecimal(processes[i].percent))
@@ -380,7 +380,7 @@ struct MetricsMenu: View {
             NSWorkspace.shared.open(url)
           }
         } label: {
-          Text(tr("Wi-Fi Settings ↗", "Ajustes de Wi-Fi ↗")).foregroundStyle(lavender).padding(
+          Text(tr("Wi-Fi Settings ↗", "Ajustes de Wi-Fi ↗")).foregroundStyle(accent.color).padding(
             .vertical, 4)
         }.buttonStyle(Touch())
       case .battery:

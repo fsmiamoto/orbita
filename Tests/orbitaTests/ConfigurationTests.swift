@@ -3,6 +3,32 @@ import Testing
 
 @testable import orbita
 
+@Test func accentConfig() throws {
+  let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+  defer { try? FileManager.default.removeItem(at: directory) }
+  let file = directory.appendingPathComponent("config.toml")
+  #expect(OrbitaConfig(directory: directory).accent == nil)
+  try """
+  [colors]
+  accent = "#05aBcD" # mixed case
+  [symbols]
+  accent = "star"
+  """.write(to: file, atomically: true, encoding: .utf8)
+  let config = OrbitaConfig(directory: directory)
+  #expect(config.accent == 0x05ABCD)
+  #expect(config.symbols["accent"] == "star")
+
+  for invalid in ["abc123", "#abc", "#12345678", "#+12345", "#12345g", " #123456"] {
+    try """
+    accent = "#123456"
+    [colors]
+    accent = '\(invalid)'
+    """.write(to: file, atomically: true, encoding: .utf8)
+    #expect(OrbitaConfig(directory: directory).accent == nil)
+  }
+}
+
 @Test @MainActor func workspaceConfig() throws {
   let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
   try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
