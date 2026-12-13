@@ -3,31 +3,20 @@ import Testing
 
 @testable import orbita
 
-@Test func workspaceMarks() {
-  let expected: [String: Glyph.Mark] = [
-    "Brave": .compass, "Mail": .envelope, "Notes": .note,
-    "GitHub": .code, "Grok": .orbit, "Jira": .issue, "Slack": .hash, "Cal": .calendar,
-    "Term": .terminal, "Anki": .star, "ChatGPT": .sparkle, "WhatsApp": .conversation,
-  ]
-  for (name, mark) in expected {
-    #expect(Glyph.Mark.resolve(name, overrides: [:]) == mark)
-    let bounds = mark.outline.strokedPath(
-      StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
-    ).boundingRect
-    #expect(CGRect(x: 0, y: 0, width: 18, height: 18).contains(bounds))
-    #expect(bounds.width >= 13 && bounds.height >= 12)
-    #expect(abs(bounds.midX - 9) < 1 && abs(bounds.midY - 9) < 1)
+@Test func unconfiguredWorkspacesUseInitials() {
+  for name in [
+    "Brave", "Mail", "Notes", "GitHub", "Grok", "Jira", "Slack", "Cal", "Term", "Anki",
+    "ChatGPT", "WhatsApp", "2", "3", "👩‍💻 Dev",
+  ] {
+    #expect(Glyph.Mark.resolve(name, symbols: [:]) == .initial(String(name.prefix(1))))
   }
 }
 
-@Test func exactOverridesAndFallback() {
-  let overrides = ["Term": "terminal.fill", "Work": "briefcase"]
-  #expect(Glyph.Mark.resolve("Term", overrides: overrides) == .symbol("terminal.fill"))
-  #expect(Glyph.Mark.resolve("Work", overrides: overrides) == .symbol("briefcase"))
-  #expect(Glyph.Mark.resolve("term", overrides: overrides) == .initial("T"))
-  #expect(Glyph.Mark.resolve("2", overrides: overrides) == .initial("2"))
-  #expect(Glyph.Mark.resolve("3", overrides: overrides) == .initial("3"))
-  #expect(Glyph.Mark.resolve("👩‍💻 Dev", overrides: overrides) == .initial("👩‍💻"))
+@Test func exactSymbolNames() {
+  let sf = ["Term": "terminal.fill", "2": "briefcase"]
+  #expect(Glyph.Mark.resolve("Term", symbols: sf) == .symbol("terminal.fill"))
+  #expect(Glyph.Mark.resolve("term", symbols: sf) == .initial("T"))
+  #expect(Glyph.Mark.resolve("2", symbols: sf) == .symbol("briefcase"))
 }
 
 @Test func glidePreservesVelocityAndBounds() {
@@ -68,8 +57,8 @@ import Testing
   let sf = symbols(["Term": "terminal.fill", "Notes": "not.a.real.symbol"])
   let image = NSImage(size: NSSize(width: 18, height: 18))
   let icons = ["Term": image]
-  #expect(Glyph.Mark.resolve("Term", overrides: sf, svgs: icons) == .svg(image))
-  #expect(Glyph.Mark.resolve("term", overrides: sf, svgs: icons) == .initial("T"))
-  #expect(Glyph.Mark.resolve("Term", overrides: sf) == .symbol("terminal.fill"))
-  #expect(Glyph.Mark.resolve("Notes", overrides: sf) == .note)
+  #expect(Glyph.Mark.resolve("Term", symbols: sf, svgs: icons) == .svg(image))
+  #expect(Glyph.Mark.resolve("term", symbols: sf, svgs: icons) == .initial("T"))
+  #expect(Glyph.Mark.resolve("Term", symbols: sf) == .symbol("terminal.fill"))
+  #expect(Glyph.Mark.resolve("Notes", symbols: sf) == .initial("N"))
 }

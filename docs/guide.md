@@ -35,7 +35,9 @@ Term = "terminal.fill"
 
 All settings are optional. Put top-level settings before the tables. Use `pt-BR` for Brazilian Portuguese; English (US) is the default and fallback. The clock always uses 24-hour time. macOS Reduce Motion takes precedence.
 
-Use exact, case-sensitive workspace names. Quote names containing spaces, dots or non-ASCII characters. SVG paths are relative to `~/.config/orbita/` or absolute. Use trusted local files only. orbita tries the SVG, then the SF Symbol, then the built-in icon, then the first letter. Remove an entry to restore its default.
+Workspace icons come from your configuration. Use an SVG file in `[svgs]` or an SF Symbol name in `[symbols]`. If both are set, orbita tries the SVG first. Without a valid icon, it shows the first character of the workspace name in uppercase.
+
+Use exact, case-sensitive workspace names. Quote names containing spaces, dots or non-ASCII characters. SVG paths are relative to `~/.config/orbita/` or absolute. Use trusted local files only.
 
 The file supports a small TOML subset: one assignment per line, single- or double-quoted strings, booleans, comments and the two tables shown above. Unknown settings and malformed lines are ignored. Missing or unreadable files and files larger than 64 KiB use defaults.
 
