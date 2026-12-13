@@ -2,7 +2,7 @@ APP := .build/orbita.app
 ICON := .build/orbita.iconset
 APPLICATIONS := $(HOME)/Applications
 
-.PHONY: app install test
+.PHONY: app install test check lint format
 
 app: .build/orbita.icns
 	swift build -c release --product orbita $(SWIFT_FLAGS)
@@ -32,3 +32,13 @@ install: app
 
 test:
 	./scripts/test
+
+SWIFT_FILES := Package.swift Sources Tests
+
+format:
+	swift format --in-place --recursive $(SWIFT_FILES)
+
+lint:
+	swift format lint --strict --recursive $(SWIFT_FILES)
+
+check: lint test app
