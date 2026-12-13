@@ -60,7 +60,9 @@ struct OrbitaConfig {
       case "symbols": symbols[key] = value
       case "svgs":
         guard !value.hasPrefix("~"), !value.contains("://") else { continue }
-        svgs[key] = value.hasPrefix("/") ? value : directory.appendingPathComponent(value).path
+        // Stow may link the artwork too. Follow it like config.toml; the target must be a regular file.
+        let path = value.hasPrefix("/") ? value : directory.appendingPathComponent(value).path
+        svgs[key] = URL(fileURLWithPath: path).resolvingSymlinksInPath().path
       default: continue
       }
     }

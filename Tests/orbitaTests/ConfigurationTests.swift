@@ -40,3 +40,33 @@ import Testing
   #expect(override.language == "en-US" && !override.reduceMotion)
   #expect(override.svgs.isEmpty && override.symbols == ["3": "star"])
 }
+
+// GNU Stow with --no-folding links every file, so config.toml and its artwork are both symlinks.
+@Test @MainActor func stowLinkedArtwork() throws {
+  let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  let package = root.appendingPathComponent("dotfiles")
+  let directory = root.appendingPathComponent("config")
+  for folder in [package, directory] {
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  }
+  defer { try? FileManager.default.removeItem(at: root) }
+  try """
+  [svgs]
+  Linked = "icon.svg"
+  Dangling = "gone.svg"
+  Folder = "folder.svg"
+  """.write(to: package.appendingPathComponent("config.toml"), atomically: true, encoding: .utf8)
+  try "<svg viewBox='0 0 10 10'><path d='M0 0H10V10Z'/></svg>".write(
+    to: package.appendingPathComponent("icon.svg"), atomically: true, encoding: .utf8)
+  let links = [
+    "config.toml": package.appendingPathComponent("config.toml"),
+    "icon.svg": package.appendingPathComponent("icon.svg"),
+    "gone.svg": package.appendingPathComponent("gone.svg"), "folder.svg": package,
+  ]
+  for (name, target) in links {
+    try FileManager.default.createSymbolicLink(
+      at: directory.appendingPathComponent(name), withDestinationURL: target)
+  }
+  let images = LocalSVG.load(OrbitaConfig(directory: directory).svgs)
+  #expect(images.keys.sorted() == ["Linked"])
+}

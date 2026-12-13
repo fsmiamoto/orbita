@@ -43,7 +43,7 @@ For direct executable launches, `ORBITA_LANGUAGE`, `ORBITA_REDUCE_MOTION` (`1` o
 
 ### SVG requirements
 
-- The SVG table supports up to 64 entries. Environment mappings are limited to 64 entries and 32 KiB. Each SVG must be a regular file up to 64 KiB. Paths cannot end in a symlink. URLs and `~` expansion are unsupported.
+- The SVG table supports up to 64 entries. Environment mappings are limited to 64 entries and 32 KiB. Each SVG must be a regular file up to 64 KiB. Entries in `config.toml` can be symlinks to regular files, such as links created by GNU Stow. Environment paths cannot end in a symlink. URLs and `~` expansion are unsupported.
 - Use plain ASCII with a root `<svg viewBox="0 0 24 24">` and direct `<path d="…"/>` children. Omit the XML declaration, comments, entities, CSS, scripts, links and external resources.
 - Use up to 128 paths and 4,096 commands in total. Use M/L/H/V/C/S/Q/T/Z in either case. Convert arcs to curves and flatten groups and transforms.
 - Use unitless numbers with magnitude up to 100,000 and viewBox dimensions of at least 0.01. Control points can extend up to eight times the longest viewBox side beyond the box. Stroke width can reach twice that side.
