@@ -130,7 +130,7 @@ A dash or gap means a reading is unavailable. History stays in memory until you 
 ## Development
 
 - `swift run` previews the bar below the notch. Press **Ctrl-C** to quit.
-- `make check` runs the same checks as CI on macOS (Swift formatting, tests and app packaging).
+- `make check` runs the same checks as CI on macOS with Xcode 26.3 (Swift formatting, tests and app packaging).
 - `make format` applies Swift formatting. `make lint` reports violations without editing files.
 - `make test` runs Swift Testing with Xcode or the standalone Command Line Tools.
 - `make app` builds `.build/orbita.app` with an ad hoc signature. Open it with `open .build/orbita.app`.

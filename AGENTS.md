@@ -14,7 +14,7 @@
 
 ## Validation
 
-- On macOS 15+ with Swift 6, run `make check` for lint, tests and a signed
+- On macOS 15+ with Xcode 26.3 (CI), run `make check` for lint, tests and a signed
   release build. Use `make format` to fix Swift formatting.
 - For focused tests, use `./scripts/test --filter workspaceClick` to run the
   workspace click tests. The wrapper handles standalone Command Line Tools.
