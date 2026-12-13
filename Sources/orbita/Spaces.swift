@@ -168,7 +168,9 @@ struct MapState: Equatable {
       guard !map.emptyFocus else { return }
       next.emptyFocus = !next.names.contains(name)
       if next.emptyFocus {
-        guard order.contains(name), map.online, next.names.allSatisfy(order.contains) else { return }
+        guard order.contains(name), map.online, next.names.allSatisfy(order.contains) else {
+          return
+        }
         let visible = Set(next.names + [name])
         next.names = order.filter(visible.contains)
       }

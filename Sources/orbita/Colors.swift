@@ -24,15 +24,15 @@ struct BarTheme: ViewModifier {
   }
 }
 
-private extension Color.Resolved {
-  init(rgb: UInt32) {
+extension Color.Resolved {
+  fileprivate init(rgb: UInt32) {
     self.init(
       red: Float((rgb >> 16) & 0xff) / 255, green: Float((rgb >> 8) & 0xff) / 255,
       blue: Float(rgb & 0xff) / 255)
   }
 
   // Compare the contrast ratios of black and white against this color.
-  var prefersDarkText: Bool {
+  fileprivate var prefersDarkText: Bool {
     let luminance = 0.2126 * linearRed + 0.7152 * linearGreen + 0.0722 * linearBlue
     return (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05)
   }
@@ -81,7 +81,8 @@ struct BarColors {
       self.accent = Color(resolved)
       onAccent = resolved.prefersDarkText ? .black : .white
     } else {
-      self.accent = light
+      self.accent =
+        light
         ? Color(red: 0.35, green: 0.19, blue: 0.75) : Color(red: 0.776, green: 0.706, blue: 1)
       onAccent = light ? .white : ink
     }

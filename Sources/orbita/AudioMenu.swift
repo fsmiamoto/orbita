@@ -56,7 +56,8 @@ struct SoundMenu: View {
         }
       } else {
         HStack(spacing: 16) {
-          Label(tr("Sound", "Som"), systemImage: "speaker.wave.2.fill").foregroundStyle(palette.accent)
+          Label(tr("Sound", "Som"), systemImage: "speaker.wave.2.fill").foregroundStyle(
+            palette.accent)
           Text(data.output ?? tr("Unavailable", "Indisponível")).truncationMode(.middle)
           Spacer(minLength: 0)
           Text(level).monospacedDigit().layoutPriority(1)
@@ -84,7 +85,8 @@ struct SoundMenu: View {
                 Spacer(minLength: 0)
               }.padding(.horizontal, 8).frame(height: 29)
                 .background(
-                  palette.accent.opacity(selected ? 0.13 : 0), in: RoundedRectangle(cornerRadius: 8))
+                  palette.accent.opacity(selected ? 0.13 : 0), in: RoundedRectangle(cornerRadius: 8)
+                )
             }.buttonStyle(Touch()).disabled(selected || data.switchingOutput)
               .accessibilityAddTraits(selected ? .isSelected : [])
           }

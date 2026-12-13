@@ -13,7 +13,8 @@ struct AutoHide {
     if !enabled { showUntil = 0 }
     // The screen's top edge can be exactly maxY, which CGRect.contains excludes.
     let bottom = hidden ? frame.maxY - 10 : frame.minY
-    let inside = (frame.minX...frame.maxX).contains(pointer.x)
+    let inside =
+      (frame.minX...frame.maxX).contains(pointer.x)
       && (bottom...frame.maxY).contains(pointer.y)
     if !enabled || heldOpen || inside {
       hidden = false

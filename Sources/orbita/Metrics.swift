@@ -238,8 +238,11 @@ struct MetricsMenu: View {
         HStack(spacing: 14) {
           Label(
             item.title,
-            systemImage: item == .system ? "cpu" : item == .wifi ? "wifi"
-              : Widget.batterySymbol(level: data.battery ?? 75, isCharging: data.isCharging)
+            systemImage: item == .system
+              ? "cpu"
+              : item == .wifi
+                ? "wifi"
+                : Widget.batterySymbol(level: data.battery ?? 75, isCharging: data.isCharging)
           )
           .foregroundStyle(palette.accent).fontWeight(.semibold).fixedSize()
           Spacer(minLength: 0)
@@ -324,7 +327,8 @@ struct MetricsMenu: View {
         headline(
           "Wi-Fi · \(signal.map { "\($0) dBm" } ?? "—")", network,
           tr("Download · live", "Download · em tempo real"))
-        Trace(history: data.wifi == false ? [] : traffic.trace, color: palette.graph).frame(height: 48)
+        Trace(history: data.wifi == false ? [] : traffic.trace, color: palette.graph).frame(
+          height: 48)
       case .battery:
         headline(
           tr("Battery", "Bateria"), percent(data.battery),
@@ -380,8 +384,9 @@ struct MetricsMenu: View {
             NSWorkspace.shared.open(url)
           }
         } label: {
-          Text(tr("Wi-Fi Settings ↗", "Ajustes de Wi-Fi ↗")).foregroundStyle(palette.accent).padding(
-            .vertical, 4)
+          Text(tr("Wi-Fi Settings ↗", "Ajustes de Wi-Fi ↗")).foregroundStyle(palette.accent)
+            .padding(
+              .vertical, 4)
         }.buttonStyle(Touch())
       case .battery:
         let parts = data.power?.components(separatedBy: " · ") ?? []

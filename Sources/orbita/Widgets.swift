@@ -89,7 +89,8 @@ struct Widgets: View {
           drawer.click(.widget(item))
         } label: {
           icon(item).frame(width: item.width, height: 30)
-            .foregroundStyle(drawer.state.item == .widget(item) ? palette.accent : palette.foreground)
+            .foregroundStyle(
+              drawer.state.item == .widget(item) ? palette.accent : palette.foreground)
         }.accessibilityLabel(item.title)
           .accessibilityValue(Text(batteryDescription), isEnabled: item == .battery)
           .background(HoverSurface { drawer.hover(.widget(item), $0) })
@@ -123,8 +124,8 @@ struct Widgets: View {
     case .clock:
       TimelineView(.periodic(from: .now, by: 1)) { tick in
         Text(Month.clock(tick.date))
-        .lineLimit(1).minimumScaleFactor(0.8)
-        .font(.system(size: 16, weight: .semibold, design: .rounded)).monospacedDigit()
+          .lineLimit(1).minimumScaleFactor(0.8)
+          .font(.system(size: 16, weight: .semibold, design: .rounded)).monospacedDigit()
       }
     }
   }

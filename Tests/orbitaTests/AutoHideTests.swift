@@ -7,8 +7,8 @@ private let bar = CGRect(x: -600, y: 762, width: 400, height: 38)
 private let outside = CGPoint(x: bar.midX, y: bar.minY - 1)
 private let inside = CGPoint(x: bar.midX, y: bar.midY)
 
-private extension AutoHide {
-  mutating func move(to point: CGPoint, at time: TimeInterval) {
+extension AutoHide {
+  fileprivate mutating func move(to point: CGPoint, at time: TimeInterval) {
     update(enabled: true, pointer: point, frame: bar, heldOpen: false, now: time)
   }
 }

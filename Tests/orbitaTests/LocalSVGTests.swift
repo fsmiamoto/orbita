@@ -66,7 +66,8 @@ private let rectangle = "<svg viewBox='10 20 20 10'><path d='M10 20h20v10H10z'/>
   let fixture = try SVGFixture()
   defer { fixture.remove() }
   func raster(_ d: String) throws -> Data? {
-    let image = try fixture.load("""
+    let image = try fixture.load(
+      """
       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0,0,24,24"
            fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
         <path d="\(d)" stroke-linejoin="round"></path>
@@ -78,7 +79,8 @@ private let rectangle = "<svg viewBox='10 20 20 10'><path d='M10 20h20v10H10z'/>
     return Data(bytes: pixels, count: rep.bytesPerRow * rep.pixelsHigh)
   }
   let relative = try #require(try raster("m2 10c1-4 3-4 4 0s3 4 4 0q2-6 4 0t4 0l2.5-.5"))
-  let absolute = try raster("M2 10 C3 6 5 6 6 10 C7 14 9 14 10 10 Q12 4 14 10 Q16 16 18 10 L20.5 9.5")
+  let absolute = try raster(
+    "M2 10 C3 6 5 6 6 10 C7 14 9 14 10 10 Q12 4 14 10 Q16 16 18 10 L20.5 9.5")
   #expect(relative == absolute)
 }
 

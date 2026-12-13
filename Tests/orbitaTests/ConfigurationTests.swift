@@ -158,7 +158,8 @@ import Testing
   let images = LocalSVG.load(OrbitaConfig(directory: directory).svgs)
   #expect(images.keys.sorted() == ["Absolute", "Linked"])
   let override = OrbitaConfig(
-    directory: directory, environment: ["ORBITA_SVGS": #"{"Linked":"\#(directory.path)/icon.svg"}"#])
+    directory: directory, environment: ["ORBITA_SVGS": #"{"Linked":"\#(directory.path)/icon.svg"}"#]
+  )
   #expect(override.svgs["Linked"] == directory.appendingPathComponent("icon.svg").path)
   #expect(LocalSVG.load(override.svgs).isEmpty)
 }
