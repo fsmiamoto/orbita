@@ -144,12 +144,14 @@ struct Island: View {
   @ObservedObject var drawer: Drawer
   let samples: Samples
   let metrics: Metrics
+  let music: Music
   var map: MapState { spaces.map }
   @Environment(\.accessibilityReduceMotion) var systemReduce
   private var reduce: Bool { systemReduce || noMotion }
   var body: some View {
     let x = (Double(max(1, map.names.count - map.index)) - 0.5) * 33
     let state = drawer.state
+    let duration = state.item == .widget(.music) ? 0.14 : 0.235
     VStack(spacing: 0) {
       HStack(spacing: 0) {
         Rail(target: x, names: map.names, drawer: drawer, online: map.online, select: spaces.select)
@@ -174,7 +176,7 @@ struct Island: View {
         palette.background,
         in: UnevenRoundedRectangle(bottomLeadingRadius: 18, bottomTrailingRadius: 18)
       )
-      .animation(reduce ? nil : .spring(duration: 0.235, bounce: 0), value: state)
+      .animation(reduce ? nil : .spring(duration: duration, bounce: 0), value: state)
       .background(HoverSurface { drawer.island($0) })
       .onChange(of: map) { drawer.reconcile(map) }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
@@ -185,6 +187,7 @@ struct Island: View {
     case .workspace(let name):
       SpaceContext(name: name, pinned: pinned, dismiss: drawer.dismiss)
     case .widget(.sound): SoundMenu(data: samples, pinned: pinned)
+    case .widget(.music): MusicMenu(music: music, pinned: pinned)
     case .widget(let widget):
       MetricsMenu(item: widget, data: samples, metrics: metrics, pinned: pinned)
     }

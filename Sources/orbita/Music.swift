@@ -1,0 +1,246 @@
+import Combine
+import Darwin
+import Foundation
+import ImageIO
+
+struct MusicTrack: Equatable, Sendable {
+  let title: String
+  let artist: String?
+  let album: String?
+  let isPlaying: Bool?
+}
+
+enum MusicState: Equatable, Sendable {
+  case unavailable, idle
+  case track(MusicTrack)
+}
+
+enum MusicAction: String, Sendable {
+  case previous = "previous-track"
+  case togglePlayPause = "toggle-play-pause"
+  case next = "next-track"
+}
+
+struct MusicSnapshot: Sendable {
+  var state = MusicState.idle
+  var artwork: CGImage?
+  var timeline: PlaybackTimeline?
+}
+
+struct PlaybackTimeline: Sendable {
+  let duration: Double
+  let elapsed: Double
+  let timestamp: Date
+  let rate: Double
+
+  func fraction(at date: Date) -> Double {
+    let position = elapsed + max(0, date.timeIntervalSince(timestamp)) * rate
+    return min(1, max(0, position / duration))
+  }
+}
+
+// media-control sends a full snapshot, then sparse changes (null removes a field).
+// Keep only display fields and a small decoded cover, never the base64 payload.
+struct MusicFeed {
+  private var line = Data()
+  private var skipping = false
+  private var fields: [String: Any] = [:]
+  private var cover: CGImage?
+  private static let keys = [
+    "title", "artist", "album", "playing", "playbackRate",
+    "elapsedTimeMicros", "timestampEpochMicros", "durationMicros",
+  ]
+
+  static func listen(to reader: FileHandle, emit: (MusicSnapshot) -> Void) {
+    var feed = MusicFeed()
+    var buffer = [UInt8](repeating: 0, count: 65_536)
+    while true {
+      // FileHandle.read(upToCount:) can wait for a full buffer on a live pipe.
+      let count = read(reader.fileDescriptor, &buffer, buffer.count)
+      if count < 0 && errno == EINTR { continue }
+      guard count > 0 else { return }
+      autoreleasepool { feed.consume(Data(buffer.prefix(count)), emit: emit) }
+    }
+  }
+
+  mutating func consume(_ bytes: Data, emit: (MusicSnapshot) -> Void) {
+    var remaining = bytes[...]
+    while !remaining.isEmpty {
+      let end = remaining.firstIndex(of: 10) ?? remaining.endIndex
+      if line.count + remaining.distance(from: remaining.startIndex, to: end) > 8_388_608 {
+        skipping = true
+      }
+      if !skipping { line.append(remaining[..<end]) }
+      guard end != remaining.endIndex else { return }
+      if skipping {
+        reset()
+        emit(MusicSnapshot(state: .unavailable))
+      } else if !line.isEmpty, let update = parse() {
+        emit(update)
+      }
+      line = Data()
+      skipping = false
+      remaining = remaining[(end + 1)...]
+    }
+  }
+
+  private mutating func reset() {
+    fields.removeAll()
+    cover = nil
+  }
+
+  private mutating func parse() -> MusicSnapshot? {
+    guard let message = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+      message["type"] as? String == "data", let diff = message["diff"] as? Bool,
+      let payload = message["payload"] as? [String: Any]
+    else { return nil }
+    if !diff { reset() }
+    if diff && payload["artworkData"] == nil && !Self.keys.contains(where: { payload[$0] != nil }) {
+      return nil
+    }
+    for key in Self.keys {
+      if let value = payload[key] { fields[key] = value is NSNull ? nil : value }
+    }
+    if let artwork = payload["artworkData"] { cover = Self.thumbnail(artwork) }
+    func text(_ key: String) -> String? {
+      guard let value = (fields[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+        !value.isEmpty
+      else { return nil }
+      return value
+    }
+    guard let title = text("title") else { return MusicSnapshot() }
+    let rate = fields["playbackRate"] as? Double
+    let playing = fields["playing"] as? Bool ?? rate.map { $0 > 0 }
+    let track = MusicTrack(
+      title: title, artist: text("artist"), album: text("album"), isPlaying: playing)
+    var snapshot = MusicSnapshot(state: .track(track), artwork: cover)
+    if let duration = fields["durationMicros"] as? Double, duration > 0,
+      let elapsed = fields["elapsedTimeMicros"] as? Double,
+      let timestamp = fields["timestampEpochMicros"] as? Double
+    {
+      snapshot.timeline = PlaybackTimeline(
+        duration: duration / 1e6, elapsed: elapsed / 1e6,
+        timestamp: Date(timeIntervalSince1970: timestamp / 1e6),
+        rate: playing == true ? rate ?? 1 : 0)
+    }
+    return snapshot
+  }
+
+  private static func thumbnail(_ value: Any) -> CGImage? {
+    guard let encoded = value as? String, let data = Data(base64Encoded: encoded),
+      let source = CGImageSourceCreateWithData(data as CFData, nil)
+    else { return nil }
+    return CGImageSourceCreateThumbnailAtIndex(
+      source, 0,
+      [
+        kCGImageSourceCreateThumbnailFromImageAlways: true,
+        kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceThumbnailMaxPixelSize: 256,
+        kCGImageSourceShouldCacheImmediately: true,
+      ] as CFDictionary)
+  }
+}
+
+@MainActor final class Music: ObservableObject {
+  nonisolated static let binary = [
+    "/opt/homebrew/bin/media-control", "/usr/local/bin/media-control",
+  ]
+  .first(where: FileManager.default.isExecutableFile(atPath:))
+
+  @Published private(set) var snapshot = MusicSnapshot()
+  @Published private(set) var sending = false
+  @Published private(set) var commandFailed = false
+  @Published private var departing: MusicSnapshot?
+  var display: MusicSnapshot { snapshot.state == .idle ? departing ?? snapshot : snapshot }
+  var changingTrack: Bool { snapshot.state == .idle && departing != nil }
+  private var clearDeparture: Task<Void, Never>?
+  private var stream: Process?
+  private var retry: Task<Void, Never>?
+  private let run: @Sendable (MusicAction) -> Bool
+
+  init(
+    run: @escaping @Sendable (MusicAction) -> Bool = { action in
+      guard let binary else { return false }
+      return command(binary, [action.rawValue], timeout: 1) != nil
+    }
+  ) {
+    self.run = run
+  }
+
+  func start() {
+    guard let binary = Self.binary, stream == nil else { return }
+    let process = Process()
+    let pipe = Pipe()
+    process.executableURL = URL(fileURLWithPath: binary)
+    process.arguments = ["stream", "--micros"]
+    process.standardInput = FileHandle.nullDevice
+    process.standardError = FileHandle.nullDevice
+    process.standardOutput = pipe
+    stream = process
+    do { try process.run() } catch {
+      disconnected(process)
+      return
+    }
+
+    // Read chunks off the main actor. One artwork line can span many pipe buffers.
+    DispatchQueue.global(qos: .utility).async { [weak self] in
+      MusicFeed.listen(to: pipe.fileHandleForReading) { update in
+        DispatchQueue.main.async { [weak self] in
+          guard let self, self.stream === process else { return }
+          self.receive(update)
+        }
+      }
+      DispatchQueue.main.async { [weak self] in self?.disconnected(process) }
+    }
+  }
+
+  private func disconnected(_ process: Process) {
+    guard stream === process else { return }
+    stop()
+    receive(MusicSnapshot(state: .unavailable))
+    retry = Task { [weak self] in
+      do { try await Task.sleep(for: .seconds(3)) } catch { return }
+      self?.start()
+    }
+  }
+
+  func stop() {
+    retry?.cancel()
+    endSkip()
+    if let stream, stream.isRunning { stream.terminate() }
+    stream = nil
+  }
+
+  func receive(_ next: MusicSnapshot) {
+    if departing != nil, next.state != .idle, next.state != snapshot.state { endSkip() }
+    if snapshot.state != next.state { commandFailed = false }
+    snapshot = next
+  }
+
+  private func endSkip() {
+    clearDeparture?.cancel()
+    clearDeparture = nil
+    departing = nil
+  }
+
+  func send(_ action: MusicAction) async {
+    guard !sending, case .track = snapshot.state else { return }
+    let original = snapshot.state
+    // Browsers can briefly clear the session between tracks. Preserve only
+    // the display during this gap. Commands still require a live session.
+    if departing != nil { endSkip() }
+    if action != .togglePlayPause {
+      departing = snapshot
+      clearDeparture = Task { [weak self] in
+        do { try await Task.sleep(for: .seconds(3)) } catch { return }
+        self?.endSkip()
+      }
+    }
+    sending = true
+    commandFailed = false
+    let success = await Task.detached(priority: .userInitiated) { [run] in run(action) }.value
+    if !success { endSkip() }
+    commandFailed = !success && snapshot.state == original
+    sending = false
+  }
+}

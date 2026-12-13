@@ -39,8 +39,9 @@ enum Surface: Hashable {
     hovered = item
     pending?.cancel()
     guard !state.pinned else { return }
+    let delay: Duration = item == .widget(.music) ? .milliseconds(90) : .milliseconds(190)
     pending = Task {
-      do { try await Task.sleep(for: .milliseconds(190)) } catch { return }
+      do { try await Task.sleep(for: delay) } catch { return }
       guard !Task.isCancelled else { return }
       present(.peek(item))
     }

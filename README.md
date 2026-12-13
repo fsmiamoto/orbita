@@ -5,7 +5,7 @@
 
 A status bar.
 
-AeroSpace workspaces on the left, system stats and audio controls on the right.
+AeroSpace workspaces on the left, system stats, music and audio controls on the right.
 
 <p align="center">
   <img src="docs/screenshots/bar.png" width="764" alt="Compact bar with AeroSpace workspaces and system widgets">
@@ -29,5 +29,7 @@ Requires macOS 15+, Swift 6 (Xcode or Command Line Tools) and [AeroSpace](https:
 brew install fsmiamoto/tap/orbita
 orbita
 ```
+
+For the optional music widget, run `brew install media-control` and restart orbita.
 
 Right-click the bar to quit. [Startup and configuration](docs/guide.md)

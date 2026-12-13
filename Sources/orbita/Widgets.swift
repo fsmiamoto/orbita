@@ -3,6 +3,7 @@ import SwiftUI
 enum Widget: String, CaseIterable {
   case system = "Performance"
   case wifi = "Wi-Fi"
+  case music = "Music"
   case sound = "Sound"
   case battery = "Battery"
   case clock = "Calendar"
@@ -10,6 +11,7 @@ enum Widget: String, CaseIterable {
     switch self {
     case .system: tr(rawValue, "Desempenho")
     case .wifi: rawValue
+    case .music: tr(rawValue, "Música")
     case .sound: tr(rawValue, "Som")
     case .battery: tr(rawValue, "Bateria")
     case .clock: tr(rawValue, "Calendário")
@@ -18,12 +20,13 @@ enum Widget: String, CaseIterable {
   var width: CGFloat {
     switch self {
     case .system: 66
-    case .wifi, .sound: 35
+    case .wifi, .music, .sound: 35
     case .battery: 76
     case .clock: 62
     }
   }
-  static let total = allCases.reduce(CGFloat.zero) { $0 + $1.width }
+  static let visible = allCases.filter { $0 != .music || Music.binary != nil }
+  static let total = visible.reduce(CGFloat.zero) { $0 + $1.width }
 
   static func batterySymbol(level: Int, isCharging: Bool) -> String {
     if isCharging { return "battery.100percent.bolt" }
@@ -79,7 +82,7 @@ struct Widgets: View {
   }
   var body: some View {
     HStack(spacing: 0) {
-      ForEach(Widget.allCases, id: \.self) { item in
+      ForEach(Widget.visible, id: \.self) { item in
         Button {
           drawer.click(.widget(item))
         } label: {
@@ -96,6 +99,8 @@ struct Widgets: View {
     case .system: Trace(history: data.history, color: status).frame(width: 52, height: 22)
     case .wifi:
       Image(systemName: data.wifi.map { $0 ? "wifi" : "wifi.slash" } ?? "wifi.exclamationmark")
+    case .music:
+      Image(systemName: "music.note")
     case .sound:
       if let level = data.volume {
         Image(

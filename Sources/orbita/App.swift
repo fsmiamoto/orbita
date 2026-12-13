@@ -89,10 +89,14 @@ final class Panel: NSPanel {
   let drawer = Drawer()
   let metrics = Metrics()
   let samples = Samples()
+  let music = Music()
   var outside: Any?
   var geometry: CGSize = .zero
   var signals: [DispatchSourceSignal] = []
-  func applicationWillTerminate(_ notification: Notification) { spaces.stop() }
+  func applicationWillTerminate(_ notification: Notification) {
+    music.stop()
+    spaces.stop()
+  }
   var panel: Panel!
   static func offset(_ args: [String], bundled: Bool) -> CGFloat {
     if args.contains("--preview") { return 54 }
@@ -131,6 +135,7 @@ final class Panel: NSPanel {
     spaces.start()
     layout()
     panel.orderFrontRegardless()
+    music.start()
     if CommandLine.arguments.contains("--auto-hide") { panel.toggleAutoHide() }
   }
   func applicationDidChangeScreenParameters(_ notification: Notification) {
@@ -152,7 +157,8 @@ final class Panel: NSPanel {
       geometry = size
       let host = NSHostingView(
         rootView: Island(
-          height: h, gap: gap, spaces: spaces, drawer: drawer, samples: samples, metrics: metrics
+          height: h, gap: gap, spaces: spaces, drawer: drawer, samples: samples, metrics: metrics,
+          music: music
         ).modifier(BarTheme(config: .current)))
       host.sizingOptions = []
       panel.contentView = host
