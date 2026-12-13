@@ -151,8 +151,10 @@ struct MusicFeed {
   @Published private(set) var sending = false
   @Published private(set) var commandFailed = false
   @Published private var departing: MusicSnapshot?
-  var display: MusicSnapshot { snapshot.state == .idle ? departing ?? snapshot : snapshot }
-  var changingTrack: Bool { snapshot.state == .idle && departing != nil }
+  var display: MusicSnapshot {
+    youtube?.display ?? (snapshot.state == .idle ? departing ?? snapshot : snapshot)
+  }
+  var changingTrack: Bool { youtube == nil && snapshot.state == .idle && departing != nil }
   private var clearDeparture: Task<Void, Never>?
   private var stream: Process?
   private var retry: Task<Void, Never>?
@@ -167,7 +169,59 @@ struct MusicFeed {
     self.run = run
   }
 
+  @Published private var browser: YouTubeSnapshot?
+  @Published private(set) var youtubePinned = true
+  private var thumbnails: [URL: CGImage] = [:]
+  private var downloads: [URL: Task<Void, Never>] = [:]
+  private lazy var bridge = YouTubeBridge { [weak self] in self?.receiveYouTube($0) }
+  var youtubeAvailable: Bool { browser != nil }
+
+  var youtube: YouTubeSnapshot? {
+    guard let browser else { return nil }
+    if !youtubePinned, case .track(let active) = snapshot.state,
+      active.title.caseInsensitiveCompare(browser.current.title) != .orderedSame
+    {
+      return nil
+    }
+    return browser
+  }
+
+  func toggleYouTubePin() { youtubePinned.toggle() }
+
+  func receiveYouTube(_ data: Data?) {
+    var next = data.flatMap(YouTubeSnapshot.decode)
+    let urls = next?.urls ?? []
+    for (url, task) in downloads where !urls.contains(url) {
+      task.cancel()
+      downloads[url] = nil
+    }
+    thumbnails = thumbnails.filter { urls.contains($0.key) }
+    next?.apply(thumbnails)
+    browser = next
+    for url in urls where thumbnails[url] == nil && downloads[url] == nil {
+      downloads[url] = Task { [weak self] in
+        let image = await YouTubeArtwork.load(url)
+        guard !Task.isCancelled, let self else { return }
+        downloads[url] = nil
+        if let image {
+          thumbnails[url] = image
+          browser?.apply(thumbnails)
+        }
+      }
+    }
+  }
+
+  func sendYouTube(_ action: String, value: Double = 0) {
+    guard let data = youtube?.command(action, value: value) else { return }
+    bridge.send(data)
+  }
+
   func start() {
+    if YouTubeBridge.installed { bridge.start() }
+    startStream()
+  }
+
+  private func startStream() {
     guard let binary = Self.binary, stream == nil else { return }
     let process = Process()
     let pipe = Pipe()
@@ -196,15 +250,17 @@ struct MusicFeed {
 
   private func disconnected(_ process: Process) {
     guard stream === process else { return }
-    stop()
+    stream = nil
     receive(MusicSnapshot(state: .unavailable))
     retry = Task { [weak self] in
       do { try await Task.sleep(for: .seconds(3)) } catch { return }
-      self?.start()
+      self?.startStream()
     }
   }
 
   func stop() {
+    bridge.stop()
+    receiveYouTube(nil)
     retry?.cancel()
     endSkip()
     if let stream, stream.isRunning { stream.terminate() }
@@ -224,6 +280,14 @@ struct MusicFeed {
   }
 
   func send(_ action: MusicAction) async {
+    if youtube != nil {
+      switch action {
+      case .previous: sendYouTube("previous")
+      case .togglePlayPause: sendYouTube("toggle")
+      case .next: sendYouTube("next")
+      }
+      return
+    }
     guard !sending, case .track = snapshot.state else { return }
     let original = snapshot.state
     // Browsers can briefly clear the session between tracks. Preserve only

@@ -31,5 +31,6 @@ orbita
 ```
 
 For the optional music widget, run `brew install media-control` and restart orbita.
+For queue controls in Chrome, see [YouTube Music](docs/guide.md#youtube-music).
 
 Right-click the bar to quit. [Startup and configuration](docs/guide.md)

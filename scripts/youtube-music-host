@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+[ "$1" = 'chrome-extension://hkgeehkmgdopojdbnocfcpjgbdoicmia/' ] || exit 1
+dir=$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)
+exec /usr/bin/nc -U "${dir}orbita-ytm.sock"

@@ -96,6 +96,27 @@ For direct executable launches, `ORBITA_LANGUAGE`, `ORBITA_REDUCE_MOTION` (`1` o
 - **Music** — Install [media-control](https://github.com/ungive/media-control) with `brew install media-control` and restart orbita. Hover over the music note to see the current track and artist. Click to see album art, follow playback progress when timing is available and control the active macOS media session (previous, play/pause, next). Available controls and artwork depend on the player. Orbita listens for playback changes while running and keeps the current track and a thumbnail in memory. It stores no listening history.
 - **Audio** — Choose a default output or drag the volume slider. Volume changes on release. Some outputs have fixed volume. The input is read-only.
 
+### YouTube Music
+
+To try the queue panel with a local build, run these commands from the repository root.
+
+```sh
+make app
+./scripts/install-youtube-music
+open .build/orbita.app
+```
+
+Quit any older orbita instance first. In Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and choose [Browser/YouTubeMusic](../Browser/YouTubeMusic). Reload any open YouTube Music tabs and play a song.
+
+Click the note to see up to three upcoming songs. Select one to play it, drag the progress bar to seek or click the thumb to toggle a like on your signed-in account. YouTube Music starts pinned so a video in another tab won't take over the controls. Unpin it to follow the macOS media session when `media-control` is available. Closing the music tab restores the standard player.
+
+The extension runs on `music.youtube.com`. It reads the visible player and queue and sends updates to orbita over a local [Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) connection. Orbita fetches thumbnails from Google image hosts and keeps the current queue in memory. YouTube layout changes can affect the controls.
+
+To remove it, remove the extension in Chrome, delete the following two files and restart orbita.
+
+- `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/app.orbita.youtube_music.json`
+- `~/Library/Application Support/orbita/youtube-music-host`
+
 ## Reading the widgets
 
 A dash or gap means a reading is unavailable. History stays in memory until you quit.

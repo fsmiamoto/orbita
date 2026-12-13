@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+support="$HOME/Library/Application Support"
+hosts="$support/Google/Chrome/NativeMessagingHosts"
+host="$support/orbita/youtube-music-host"
+name=app.orbita.youtube_music
+mkdir -p "$hosts" "$(dirname "$host")"
+install -m 755 scripts/youtube-music-host "$host"
+file=$(mktemp "$hosts/$name.XXXXXX")
+trap 'rm -f "$file"' EXIT
+cat > "$file" <<EOF2
+{
+  "name": "$name",
+  "description": "Orbita YouTube Music",
+  "type": "stdio",
+  "allowed_origins": ["chrome-extension://hkgeehkmgdopojdbnocfcpjgbdoicmia/"]
+}
+EOF2
+/usr/bin/plutil -insert path -string "$host" "$file"
+/usr/bin/plutil -convert json "$file"
+mv "$file" "$hosts/$name.json"
+printf 'Restart orbita. In chrome://extensions enable Developer mode, then Load unpacked and select %s/Browser/YouTubeMusic. Reload YouTube Music.\n' "$PWD"

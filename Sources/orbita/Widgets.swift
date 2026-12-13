@@ -25,7 +25,9 @@ enum Widget: String, CaseIterable {
     case .clock: 62
     }
   }
-  static let visible = allCases.filter { $0 != .music || Music.binary != nil }
+  static let visible = allCases.filter {
+    $0 != .music || Music.binary != nil || YouTubeBridge.installed
+  }
   static let total = visible.reduce(CGFloat.zero) { $0 + $1.width }
 
   static func batterySymbol(level: Int, isCharging: Bool) -> String {
