@@ -35,10 +35,19 @@ struct DevinSnapshot: Decodable, Equatable {
 @MainActor final class Devin: ObservableObject {
   // A disconnected home tab is different from an up-to-date, empty inbox.
   @Published private(set) var snapshot: DevinSnapshot?
-  private lazy var bridge = BrowserBridge(.devin) { [weak self] in self?.receive($0) }
+  private lazy var bridge = BrowserBridge(.devin) { [weak self] data in
+    if OrbitaConfig.current.devinEnabled { self?.receive(data) }
+  }
+
+  nonisolated static var enabled: Bool {
+    OrbitaConfig.current.devinEnabled && BrowserFeed.devin.installed
+  }
 
   func start() {
-    if BrowserFeed.devin.installed { bridge.start() }
+    guard BrowserFeed.devin.installed else { return }
+    // Keep the channel idle when disabled so the extension needn't poll.
+    let greeting = try? JSONEncoder().encode(["enabled": OrbitaConfig.current.devinEnabled])
+    bridge.start(greeting: greeting)
   }
 
   func stop() { bridge.stop() }

@@ -139,7 +139,7 @@ final class Panel: NSPanel {
     panel.orderFrontRegardless()
     music.start()
     devin.start()
-    if CommandLine.arguments.contains("--auto-hide") { panel.toggleAutoHide() }
+    if OrbitaConfig.current.autoHide(arguments: CommandLine.arguments) { panel.toggleAutoHide() }
   }
   func applicationDidChangeScreenParameters(_ notification: Notification) {
     if panel != nil { layout() }

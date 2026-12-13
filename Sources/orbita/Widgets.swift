@@ -29,7 +29,7 @@ enum Widget: String, CaseIterable {
   }
   static let visible = allCases.filter {
     switch $0 {
-    case .devin: BrowserFeed.devin.installed
+    case .devin: Devin.enabled
     case .music: Music.binary != nil || BrowserFeed.youtubeMusic.installed
     default: true
     }

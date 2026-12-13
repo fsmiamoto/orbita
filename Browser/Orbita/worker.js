@@ -1,6 +1,6 @@
 // One extension, two independent native channels. A missing player or a
 // closed home tab must never disconnect the other widget.
-function channel(name, onCommand, onReconnect) {
+function channel(name, onCommand, onReconnect, onDisconnect) {
   let host, retry
   let backoff = 1000
   return {
@@ -16,6 +16,7 @@ function channel(name, onCommand, onReconnect) {
           void chrome.runtime.lastError
           if (host !== port) return
           host = null
+          onDisconnect?.()
           retry = setTimeout(() => {
             retry = null
             onReconnect()
@@ -65,9 +66,19 @@ function updatePlayer(port, state) {
 // focused home when the user switches to another tab.
 const homes = new Map()
 let home
+let devinEnabled = false
+
+function setDevinEnabled(enabled) {
+  devinEnabled = enabled
+  for (const [port, state] of homes) {
+    if (!enabled) state.bots = null
+    port.postMessage({ enabled })
+  }
+}
+
 async function openBot(id) {
   if (typeof id !== 'string' || !/^[0-9a-f]{32}$/.test(id)) return
-  if (!homes.get(home)?.bots.some(bot => bot.id === id)) return
+  if (!homes.get(home)?.bots?.some(bot => bot.id === id)) return
   const windowId = home.sender.tab.windowId
   const url = 'https://app.devin.ai/bots/' + id
   const tab = await chrome.tabs.create({ url, windowId, active: true })
@@ -75,12 +86,16 @@ async function openBot(id) {
 }
 
 const devin = channel('app.orbita.devin', command => {
+  if (typeof command?.enabled === 'boolean') return setDevinEnabled(command.enabled)
   openBot(command?.open).catch(() => {}) // The window may have closed.
-}, publishHome)
+}, publishHome, () => setDevinEnabled(false))
 
 function publishHome() {
   if (home) devin.send(homes.get(home))
-  else devin.close()
+  else {
+    devinEnabled = false
+    devin.close()
+  }
 }
 
 chrome.runtime.onConnect.addListener(port => {
@@ -93,8 +108,9 @@ chrome.runtime.onConnect.addListener(port => {
   }
   if (sender.origin !== 'https://app.devin.ai') return
   port.onMessage.addListener(({ bots, foreground }) => {
+    if (!homes.has(port) && devinEnabled) port.postMessage({ enabled: true })
     if (foreground) homes.delete(port)
-    homes.set(port, { bots })
+    homes.set(port, { bots: devinEnabled && Array.isArray(bots) ? bots : null })
     if (!home || foreground) home = port
     if (port === home) publishHome()
   })

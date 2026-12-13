@@ -31,12 +31,18 @@ struct OrbitaConfig {
 
   private(set) var language: String?
   private(set) var reduceMotion = false
+  private var configuredAutoHide: Bool?
+  private(set) var devinEnabled = true
   private(set) var appearance: BarAppearance?
   private(set) var colors = ColorOverrides()
   private(set) var lightColors = ColorOverrides()
   private(set) var darkColors = ColorOverrides()
   private(set) var svgs: [String: String] = [:]
   private(set) var symbols: [String: String] = [:]
+
+  func autoHide(arguments: [String]) -> Bool {
+    configuredAutoHide ?? arguments.contains("--auto-hide")
+  }
 
   init(directory: URL, environment: [String: String] = [:]) {
     // Stow may link config.toml itself. Resolve artwork against the config directory.
@@ -65,7 +71,7 @@ struct OrbitaConfig {
       let row = line.trimmingCharacters(in: .whitespaces)
       if row.hasPrefix("[") {
         let table = row.wholeMatch(
-          of: #/\[\s*(colors(?:\s*\.\s*(?:light|dark))?|svgs|symbols)\s*\]\s*(?:#.*)?/#)
+          of: #/\[\s*(colors(?:\s*\.\s*(?:light|dark))?|svgs|symbols|widgets)\s*\]\s*(?:#.*)?/#)
         section = table.map { $0.1.filter { !$0.isWhitespace } } ?? "unknown"
         continue
       }
@@ -76,8 +82,13 @@ struct OrbitaConfig {
         ),
         let key = Self.key(pair.1), !key.isEmpty
       else { continue }
-      if section.isEmpty, key == "reduce_motion", let value = Bool(String(pair.2)) {
-        reduceMotion = value
+      if let value = Bool(String(pair.2)) {
+        switch (section, key) {
+        case ("", "reduce_motion"): reduceMotion = value
+        case ("", "auto_hide"): configuredAutoHide = value
+        case ("widgets", "devin"): devinEnabled = value
+        default: break
+        }
         continue
       }
       guard let value = Self.string(pair.2), !value.isEmpty else { continue }

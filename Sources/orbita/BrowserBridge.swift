@@ -35,7 +35,7 @@ enum BrowserFeed: Sendable {
     self.receive = receive
   }
 
-  func start() {
+  func start(greeting: Data? = nil) {
     guard listener == nil else { return }
     let parameters = NWParameters.tcp
     parameters.requiredLocalEndpoint = .unix(path: path)
@@ -55,6 +55,7 @@ enum BrowserFeed: Sendable {
         if let old = self.connection { self.disconnect(old) }
         self.connection = client
         client.start(queue: .main)
+        if let greeting { self.send(greeting) }
         self.read(client)
       }
     }

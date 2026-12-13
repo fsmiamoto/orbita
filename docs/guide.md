@@ -14,7 +14,7 @@ Run `command -v orbita` and add that path to the existing `after-startup-command
 after-startup-command = ['exec-and-forget /opt/homebrew/bin/orbita']
 ```
 
-To start with Auto-hide enabled, append ` --auto-hide` after the executable path inside the quotes.
+To start with Auto-hide enabled, set `auto_hide = true` in orbita’s configuration.
 
 ## Configuration
 
@@ -23,6 +23,10 @@ Create `~/.config/orbita/config.toml`. Quit and reopen orbita after changes. The
 ```toml
 language = "en-US"
 reduce_motion = false
+auto_hide = false
+
+[widgets]
+devin = true
 
 [colors]
 background = "#10014E"
@@ -39,6 +43,10 @@ Term = "terminal.fill"
 ```
 
 All settings are optional. Put top-level settings before the tables. Use `pt-BR` for Brazilian Portuguese; English (US) is the default and fallback. The clock always uses 24-hour time. macOS Reduce Motion takes precedence.
+
+The bar stays visible by default. An explicit `auto_hide` setting takes priority over the `--auto-hide` launch flag. The right-click toggle only affects the current session.
+
+Set `devin = false` under `[widgets]` to hide the Devin widget and stop the extension from reading bot cards. YouTube Music keeps working. Devin is enabled by default when the browser host is installed.
 
 Workspace icons come from your configuration. Use an SVG file in `[svgs]` or an SF Symbol name in `[symbols]`. If both are set, orbita tries the SVG first. Without a valid icon, it shows the first character of the workspace name in uppercase.
 
@@ -88,7 +96,7 @@ For direct executable launches, `ORBITA_LANGUAGE`, `ORBITA_REDUCE_MOTION` (`1` o
 
 ## Controls
 
-- **Auto-hide** — Right-click the bar and toggle **Auto-hide** for this session, or launch the app with `--auto-hide`. Switching workspaces shows the bar for 1.5 seconds. Move the pointer to the top edge near the center of the screen to bring the bar back. Pinned panels stay visible until dismissed.
+- **Auto-hide** — Right-click the bar and toggle **Auto-hide** for this session. When enabled, switching workspaces shows the bar for 1.5 seconds. Move the pointer to the top edge near the center of the screen to bring the bar back. Pinned panels stay visible until dismissed.
 - **Widgets** — Hover to peek, click to pin and click another widget to switch. Click again or outside to dismiss. Esc works only when the panel receives the keypress.
 - **Workspaces** — Hover to preview. Click to switch workspaces and close any open panel. orbita shows occupied workspaces and the focused one in AeroSpace order. A dimmed list means AeroSpace is disconnected.
 - **Windows** — Option-click a workspace to pin its window list without switching workspaces. Click a window title to focus it. Reopen the panel to refresh the list. orbita reads names and titles locally without capturing window contents.
@@ -98,7 +106,14 @@ For direct executable launches, `ORBITA_LANGUAGE`, `ORBITA_REDUCE_MOTION` (`1` o
 
 ### Browser extension
 
-One optional [Orbita extension](../Browser/Orbita) connects both YouTube Music and Devin. Quit the running copy of orbita, then run these commands from the repository root.
+One optional [Orbita extension](../Browser/Orbita) connects both YouTube Music and Devin. Quit the running copy of orbita. For a Homebrew installation, run the following commands after installing or upgrading.
+
+```sh
+"$(brew --prefix fsmiamoto/tap/orbita)/libexec/scripts/install-browser"
+orbita
+```
+
+For a source build, run these commands from the repository root.
 
 ```sh
 make app
@@ -106,7 +121,7 @@ make app
 open .build/orbita.app
 ```
 
-In Brave or Chrome, open `brave://extensions` or `chrome://extensions` and enable **Developer mode**. Click **Load unpacked** and choose the folder printed by the installer. If you already have **Orbita · YouTube Music**, click **Reload** on that extension instead. The extension keeps the same ID. Reload existing tabs for the two sites.
+In Brave or Chrome, open `brave://extensions` or `chrome://extensions` and enable **Developer mode**. Click **Load unpacked** and choose the folder printed by the installer. If you already have **Orbita** or **Orbita · YouTube Music**, click **Reload** on that extension instead. The extension keeps the same ID. Reload existing tabs for the two sites.
 
 The extension runs only on `music.youtube.com` and `app.devin.ai`. Each widget gets updates through a separate local [Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) connection. Either site can be used on its own.
 
@@ -124,7 +139,7 @@ The badge counts bots with unread messages in that section. Hover for the first 
 
 The extension reads up to 32 unread cards under the English **Your Bots** heading. The count excludes sessions, pull requests and bots outside that section. It does not determine whether a reply is needed. The page layout, background tab suspension and the freshness of the home page can affect the result.
 
-Only bot IDs, names and short previews go to the local app. Orbita keeps them in memory and clears them on disconnect.
+The extension waits for orbita to confirm that Devin is enabled before reading bot cards. Only bot IDs, names and short previews go to the local app. Orbita keeps them in memory and clears them on disconnect.
 
 ### Removing the extension
 

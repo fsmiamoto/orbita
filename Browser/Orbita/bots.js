@@ -42,12 +42,13 @@ function describe(link) {
   return { name: text(name, 80), preview: text(preview.join(' '), 200) }
 }
 
-function read() {
+function homeTitle() {
   if (!/^\/(?:org\/[^/]+\/?)?$/.test(location.pathname)) return null
-  const title = Array.from(document.querySelectorAll(headings))
-    .find(h => visible(h) && h.innerText?.trim() === 'Your Bots')
-  if (!title) return null
+  return Array.from(document.querySelectorAll(headings))
+    .find(h => !h.closest('a') && visible(h) && h.innerText?.trim() === 'Your Bots')
+}
 
+function read(title) {
   const bots = []
   // Find the smallest container with both the heading and its list. Stop
   // before the next section, ignoring headings inside bot links.
@@ -73,19 +74,27 @@ function read() {
 }
 
 let port, previous, pending, retry
+let enabled = false
 function publish() {
   pending = null
-  const bots = read()
-  if (!bots) {
+  const title = homeTitle()
+  if (!title) {
     port?.disconnect()
+    enabled = false
     port = previous = null
     return
   }
   if (!chrome.runtime.id || retry) return
   if (!port) {
     port = chrome.runtime.connect()
+    port.onMessage.addListener(command => {
+      enabled = command?.enabled === true
+      if (!enabled) previous = null
+      schedule()
+    })
     port.onDisconnect.addListener(() => {
       void chrome.runtime.lastError
+      enabled = false
       port = previous = null
       if (chrome.runtime.id) retry = setTimeout(() => {
         retry = null
@@ -93,6 +102,7 @@ function publish() {
       }, 1000)
     })
   }
+  const bots = enabled ? read(title) : null
   const state = { bots, foreground: document.visibilityState === 'visible' && document.hasFocus() }
   const signature = JSON.stringify(state)
   if (signature !== previous) port.postMessage(state)

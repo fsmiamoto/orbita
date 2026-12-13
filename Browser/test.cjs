@@ -34,22 +34,40 @@ test('only visible unread cards under Your Bots are published', async t => {
   await page.goto('https://app.devin.ai/org/example')
   await page.evaluate(() => {
     window.messages = []
+    window.cardReads = 0
+    const link = document.querySelector('#list a')
+    const get = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'innerText').get
+    Object.defineProperty(link, 'innerText', {
+      get() { window.cardReads++; return get.call(this) }
+    })
     window.chrome ??= {}
     window.chrome.runtime = {
       id: 'fixture',
       connect: () => ({
+        onMessage: { addListener(fn) { window.command = fn } },
         onDisconnect: { addListener() {} },
         postMessage: ({ bots }) => messages.push(bots),
-        disconnect: () => messages.push(null)
+        disconnect: () => messages.push('disconnected')
       })
     }
   })
   await page.addScriptTag({ path: join(__dirname, 'Orbita', 'bots.js') })
+  assert.deepEqual(await page.evaluate(() => [messages, cardReads]), [[null], 0])
+  await page.evaluate(() => command({ enabled: true }))
+  await page.waitForFunction(() => messages.at(-1)?.length === 3)
   assert.deepEqual(await page.evaluate(() => messages.at(-1)), [
     { id, name: 'Alpha', preview: 'Check this' },
     { id: other, name: 'Beta', preview: 'Review this' },
     { id: 'c'.repeat(32), name: 'Gamma', preview: '' }
   ])
+  const count = await page.evaluate(() => {
+    command({ enabled: false })
+    return cardReads
+  })
+  await page.waitForFunction(() => messages.at(-1) === null)
+  assert.equal(await page.evaluate(() => cardReads), count)
+  await page.evaluate(() => command({ enabled: true }))
+  await page.waitForFunction(() => messages.at(-1)?.length === 3)
   await page.evaluate(() => {
     document.querySelector('#list').innerHTML = Array.from({length: 35}, (_, i) =>
       `<a href="/bots/${String(i).padStart(32,'0')}"><div>${'🌙'.repeat(81)}</div><div>${'⭐'.repeat(201)}</div><img alt="Unread"></a>`
@@ -62,11 +80,13 @@ test('only visible unread cards under Your Bots are published', async t => {
   await page.evaluate(() => document.querySelector('#list').replaceChildren())
   await page.waitForFunction(() => messages.at(-1)?.length === 0)
   await page.evaluate(() => history.pushState({}, '', '/bots/' + 'a'.repeat(32)))
-  await page.waitForFunction(() => messages.at(-1) === null)
+  await page.waitForFunction(() => messages.at(-1) === 'disconnected')
   await page.evaluate(() => history.pushState({}, '', '/'))
+  await page.waitForFunction(() => messages.at(-1) === null)
+  await page.evaluate(() => command({ enabled: true }))
   await page.waitForFunction(() => messages.at(-1)?.length === 0)
   await page.evaluate(() => document.querySelector('section').remove())
-  await page.waitForFunction(() => messages.at(-1) === null)
+  await page.waitForFunction(() => messages.at(-1) === 'disconnected')
 })
 
 test('one native connection, foreground priority and scoped open commands', async () => {
@@ -75,7 +95,7 @@ test('one native connection, foreground priority and scoped open commands', asyn
   const calls = []
   const native = {
     onMessage: signal(), onDisconnect: signal(),
-    postMessage: snapshot => calls.push(snapshot.bots[0]?.id),
+    postMessage: snapshot => calls.push(snapshot.bots === null ? null : snapshot.bots[0]?.id),
     disconnect: () => calls.push('closed')
   }
   runtime.connectNative = name => { calls.push(name); return native }
@@ -87,13 +107,20 @@ test('one native connection, foreground priority and scoped open commands', asyn
   runInNewContext(readFileSync(join(__dirname, 'Orbita', 'worker.js'), 'utf8'), { chrome, setTimeout, clearTimeout })
   function home(windowId) {
     const sender = { origin: 'https://app.devin.ai', frameId: 0, tab: { windowId } }
-    const port = { sender, onMessage: signal(), onDisconnect: signal() }
+    const port = {
+      sender, onMessage: signal(), onDisconnect: signal(),
+      postMessage({ enabled }) { this.enabled = enabled }
+    }
     runtime.onConnect.fire(port)
     return port
   }
   const a = home(1), b = home(2)
+  a.onMessage.fire({ bots: null, foreground: true })
+  native.onMessage.fire({ enabled: true })
+  assert.equal(a.enabled, true)
   a.onMessage.fire({ bots: [{id}], foreground: true })
-  b.onMessage.fire({ bots: [{id: other}], foreground: false })
+  b.onMessage.fire({ bots: null, foreground: false })
+  assert.equal(b.enabled, true)
   b.onMessage.fire({ bots: [{id: other}], foreground: true })
   native.onMessage.fire({open: id})
   native.onMessage.fire({open: '../../invalid'})
@@ -104,7 +131,7 @@ test('one native connection, foreground priority and scoped open commands', asyn
   native.onMessage.fire({open: id})
   a.onDisconnect.fire()
   assert.deepEqual(calls, [
-    'app.orbita.devin', id, other, 'https://app.devin.ai/bots/' + other, 2, id, undefined, 'closed'
+    'app.orbita.devin', null, id, other, 'https://app.devin.ai/bots/' + other, 2, id, undefined, 'closed'
   ])
 })
 
@@ -134,7 +161,8 @@ test('Devin and music keep separate connections and route only matching commands
     return port
   }
   const script = readFileSync(join(__dirname, 'Orbita', 'worker.js'), 'utf8')
-  runInNewContext(script, { chrome: { runtime }, setTimeout, clearTimeout })
+  let retry
+  runInNewContext(script, { chrome: { runtime }, setTimeout: fn => { retry = fn; return 1 }, clearTimeout })
   assert.equal(page('https://app.devin.ai.example.org').onMessage.fire, undefined)
   assert.equal(page('https://music.youtube.com', 1).onMessage.fire, undefined)
   const home = page('https://app.devin.ai')
@@ -144,6 +172,12 @@ test('Devin and music keep separate connections and route only matching commands
   player.onMessage.fire(song)
   const music = hosts.get('app.orbita.youtube_music')
   const devin = hosts.get('app.orbita.devin')
+  assert.equal(devin.state.bots, null)
+  devin.onMessage.fire({ enabled: false })
+  assert.equal(commands.shift().enabled, false)
+  devin.onMessage.fire({ enabled: true })
+  assert.equal(commands.shift().enabled, true)
+  home.onMessage.fire({ bots: [{id}], foreground: true })
   assert.equal(devin.state.bots[0].id, id)
   assert.equal(music.state, song)
   const seek = { token: 'now', action: 'seek', value: 5 }
@@ -151,6 +185,15 @@ test('Devin and music keep separate connections and route only matching commands
   music.onMessage.fire({ ...seek, token: 'old' })
   music.onMessage.fire(seek)
   assert.deepEqual(commands, [seek])
+  devin.onDisconnect.fire()
+  assert.equal(commands.pop().enabled, false)
+  retry()
+  const replacement = hosts.get('app.orbita.devin')
+  assert.equal(replacement.state.bots, null)
+  replacement.onMessage.fire({ enabled: true })
+  assert.equal(commands.pop().enabled, true)
+  home.onMessage.fire({ bots: [{id}], foreground: true })
+  assert.equal(replacement.state.bots[0].id, id)
   home.onDisconnect.fire()
   assert.equal(hosts.size, 1)
   assert.equal(hosts.get('app.orbita.youtube_music'), music)
