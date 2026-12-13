@@ -44,7 +44,10 @@ final class Panel: NSPanel {
   var signals: [DispatchSourceSignal] = []
   func applicationWillTerminate(_ notification: Notification) { spaces.stop() }
   var panel: Panel!
-  static func offset(_ args: [String]) -> CGFloat { args.contains("--live") ? 0 : 54 }
+  static func offset(_ args: [String], bundled: Bool) -> CGFloat {
+    if args.contains("--preview") { return 54 }
+    return bundled || args.contains("--live") ? 0 : 54
+  }
   func applicationDidFinishLaunching(_ notification: Notification) {
     _ = customSVGs
     panel = Panel(
@@ -84,7 +87,8 @@ final class Panel: NSPanel {
     guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main
     else { return }
     let h = max(38, screen.safeAreaInsets.top)
-    let y = screen.frame.maxY - Self.offset(CommandLine.arguments)
+    let y = screen.frame.maxY - Self.offset(
+      CommandLine.arguments, bundled: Bundle.main.bundleURL.pathExtension == "app")
     let left = screen.auxiliaryTopLeftArea?.maxX ?? screen.frame.midX - 105
     let right = screen.auxiliaryTopRightArea?.minX ?? screen.frame.midX + 105
     let gap = right - left + 24

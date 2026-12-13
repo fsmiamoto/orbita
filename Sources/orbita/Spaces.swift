@@ -89,8 +89,13 @@ struct MapState: Equatable {
     }
   }
   var resized: () -> Void = {}
-  static let binary =
-    ProcessInfo.processInfo.environment["ORBITA_AEROSPACE"] ?? "/opt/homebrew/bin/aerospace"
+  static let binary: String = {
+    if let path = ProcessInfo.processInfo.environment["ORBITA_AEROSPACE"] { return path }
+    // Finder and launchd don't usually include Homebrew in PATH.
+    let appleSilicon = "/opt/homebrew/bin/aerospace"
+    return FileManager.default.isExecutableFile(atPath: appleSilicon)
+      ? appleSilicon : "/usr/local/bin/aerospace"
+  }()
   private var order: [String] = []
   private var subscriber: Process?
   private(set) var refreshInFlight = false

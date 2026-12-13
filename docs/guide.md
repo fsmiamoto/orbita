@@ -2,37 +2,37 @@
 
 ## Running orbita
 
-Build with `swift build`. Quit the current session before starting a new one. Rebuilds take effect on the next launch.
+Install with `brew install fsmiamoto/tap/orbita`. Homebrew builds the macOS app from source. Run `orbita` to launch it at the notch, or `orbita --preview` to try it 54 pt below the top edge. You can close the terminal.
 
-| Command | Position | SketchyBar |
-| --- | --- | --- |
-| `.build/debug/orbita` | 54 pt below the top edge | Unchanged |
-| `./live` | At the notch | Hides the running bar and restores its previous visibility on exit |
-| `.build/debug/orbita --live` | At the notch | Unchanged |
+Right-click the bar and choose **Quit orbita** before changing launch options or upgrading with `brew upgrade fsmiamoto/tap/orbita`. The app leaves SketchyBar alone. If you previously used `./live`, quit that session first and hide SketchyBar separately if needed.
 
-Right-click the bar and choose **Quit orbita**, or press **Ctrl-C** in the launching terminal. If the wrapper is forcibly killed, quit orbita and run `sketchybar --bar hidden=off` to show SketchyBar again.
+## Start with AeroSpace
+
+Run `command -v orbita` and add that path to the existing `after-startup-command` list in your AeroSpace config. This example uses Homebrew’s default path on Apple Silicon.
+
+```toml
+after-startup-command = ['exec-and-forget /opt/homebrew/bin/orbita']
+```
 
 ## Language
 
-English (US) is the default. Run `ORBITA_LANGUAGE=pt-BR ./live` for Brazilian Portuguese. The clock always uses 24-hour time. Language settings apply only to orbita.
+English (US) is the default. Run `ORBITA_LANGUAGE=pt-BR orbita` for Brazilian Portuguese. The clock always uses 24-hour time. Language settings apply only to orbita.
 
 ## Shell configuration
 
 Set overrides in your shell before launching orbita.
 
 ```sh
-orbita() {
-  ORBITA_AEROSPACE="$(command -v aerospace)" \
-  ORBITA_SYMBOLS='{"Term":"terminal.fill","Notes":"book.closed.fill","2":"globe"}' \
-  "$HOME/Code/orbita/live"
-}
+ORBITA_AEROSPACE="$(command -v aerospace)" \
+ORBITA_SYMBOLS='{"Term":"terminal.fill","Notes":"book.closed.fill","2":"globe"}' \
+orbita
 ```
 
 orbita reads these variables at launch.
 
 | Variable | What it does |
 | --- | --- |
-| `ORBITA_AEROSPACE` | Sets the absolute path to the CLI. Defaults to `/opt/homebrew/bin/aerospace`. |
+| `ORBITA_AEROSPACE` | Sets the absolute path to the CLI. Defaults to `/opt/homebrew/bin/aerospace`, then `/usr/local/bin/aerospace`. |
 | `ORBITA_SYMBOLS` | Maps workspace names to SF Symbols. |
 | `ORBITA_SVGS` | Maps workspace names to local SVG files. |
 | `ORBITA_REDUCE_MOTION=1` | Reduces animation. orbita also respects the macOS Reduce Motion setting. |
@@ -44,10 +44,10 @@ Use exact, case-sensitive workspace names and absolute paths to trusted files.
 ```sh
 ORBITA_SVGS='{"ChatGPT":"/Users/me/Icons/openai.svg","GitHub":"/Users/me/Icons/github.svg"}' \
 ORBITA_SYMBOLS='{"GitHub":"chevron.left.forwardslash.chevron.right"}' \
-.build/debug/orbita
+orbita
 ```
 
-The same overrides work with `./live`. Relaunch after editing files. orbita tries the SVG, then the SF Symbol, then the built-in icon, then the first letter. Unset both icon variables to restore defaults.
+Relaunch after editing files. orbita tries the SVG, then the SF Symbol, then the built-in icon, then the first letter. Unset both icon variables to restore defaults.
 
 ### SVG requirements
 
@@ -76,6 +76,9 @@ A dash or gap means a reading is unavailable. History stays in memory until you 
 - **Audio** — CoreAudio reports device information without recording. Audio, battery and network summaries refresh about every three seconds.
 - **Clock** — The calendar uses local time. Tokyo and São Paulo use their own time zones. orbita reads no calendar events.
 
-## Tests
+## Development
 
-Run `swift test` and check the test count. The test target uses Swift 6.3 Command Line Tools on Apple Silicon. `CLT.xcframework` points SwiftPM’s test runner to the installed Testing framework.
+- `swift run` previews the bar below the notch. Press **Ctrl-C** to quit.
+- `make test` runs Swift Testing with Xcode or the standalone Command Line Tools.
+- `make app` builds `.build/orbita.app` with an ad hoc signature. Open it with `open .build/orbita.app`.
+- `make install` copies the app to `~/Applications` for a local install without Homebrew.

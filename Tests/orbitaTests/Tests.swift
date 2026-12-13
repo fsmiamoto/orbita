@@ -2,9 +2,11 @@ import Testing
 
 @testable import orbita
 
-@Test @MainActor func safeDefault() {
-  #expect(App.offset([]) > 38)
-  #expect(App.offset(["--live"]) == 0)
+@Test @MainActor func launchPosition() {
+  #expect(App.offset([], bundled: true) == 0)
+  #expect(App.offset(["--preview"], bundled: true) == 54)
+  #expect(App.offset([], bundled: false) == 54)
+  #expect(App.offset(["--live"], bundled: false) == 0)
 }
 @Test func glideReversals() {
   var glide = Glide(16.5)

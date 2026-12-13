@@ -21,4 +21,13 @@ AeroSpace workspaces on the left, system stats and audio controls on the right.
   <img src="docs/screenshots/calendar.png" width="764" alt="Pinned calendar with local time and clocks for Tokyo and São Paulo">
 </p>
 
-Requires macOS 15+, Swift 6 and [AeroSpace](https://github.com/nikitabobko/AeroSpace).
+## Install
+
+Requires macOS 15+, Swift 6 (Xcode or Command Line Tools) and [AeroSpace](https://github.com/nikitabobko/AeroSpace).
+
+```sh
+brew install fsmiamoto/tap/orbita
+orbita
+```
+
+Right-click the bar to quit. [Startup and configuration](docs/guide.md)
