@@ -25,7 +25,9 @@ language = "en-US"
 reduce_motion = false
 
 [colors]
-accent = "#DFADB8"
+background = "#10014E"
+foreground = "#F6F4FF"
+accent = "#9689FF"
 
 [svgs]
 ChatGPT = "chatgpt.svg"
@@ -38,13 +40,38 @@ Term = "terminal.fill"
 
 All settings are optional. Put top-level settings before the tables. Use `pt-BR` for Brazilian Portuguese; English (US) is the default and fallback. The clock always uses 24-hour time. macOS Reduce Motion takes precedence.
 
-Set `accent` to a quoted `"#RRGGBB"` color to replace lavender across the bar and panels. Choose a color that stands out against black. The focused workspace icon and today’s date automatically switch between black and white on a custom accent. Missing or invalid values keep the default lavender. Yellow and red performance alerts stay unchanged.
-
 Workspace icons come from your configuration. Use an SVG file in `[svgs]` or an SF Symbol name in `[symbols]`. If both are set, orbita tries the SVG first. Without a valid icon, it shows the first character of the workspace name in uppercase.
 
 Use exact, case-sensitive workspace names. Quote names containing spaces, dots or non-ASCII characters. SVG paths are relative to `~/.config/orbita/` or absolute. Use trusted local files only.
 
-The file supports a small TOML subset: one assignment per line, single- or double-quoted strings, booleans, comments and the tables shown above. Unknown settings and malformed lines are ignored. Missing or unreadable files and files larger than 64 KiB use defaults.
+The file supports a small TOML subset with one assignment per line, single- or double-quoted strings, booleans, comments and the tables in this guide. Unknown settings and malformed lines are ignored. Missing or unreadable files and files larger than 64 KiB use defaults.
+
+### Colors
+
+Set `appearance = "auto"` in `[colors]` to follow the macOS light or dark appearance. After restarting orbita once to load the setting, switching macOS appearance updates the bar and open panels immediately. This follows the system appearance, even when the wallpaper changes the menu bar’s tint.
+
+Use `"light"` or `"dark"` for a fixed palette. The default is `"dark"`, so existing configurations keep their colors.
+
+```toml
+[colors]
+appearance = "auto"
+
+[colors.dark]
+background = "#000000"
+accent = "#9689FF"
+
+[colors.light]
+background = "#F6F4FF"
+accent = "#5930BF"
+```
+
+Both palettes work without overrides. To customize them, use quoted `"#RRGGBB"` values. Each color in the selected palette overrides the same setting in `[colors]`. Use shared settings only for colors you want in both modes.
+
+- `background` fills the bar and panels. The dark palette defaults to black to blend into the notch. The light palette defaults to `"#F6F4FF"`.
+- `foreground` sets the text and icons.
+- `accent` highlights the active workspace, controls, calendar and normal CPU graph. The focused icon and today’s date use contrasting text on a custom accent.
+
+Orbita chooses default text, highlights, controls and graph colors based on the brightness of the resulting background. Explicit colors take precedence. Invalid values are ignored individually.
 
 ### Environment overrides
 
@@ -57,7 +84,7 @@ For direct executable launches, `ORBITA_LANGUAGE`, `ORBITA_REDUCE_MOTION` (`1` o
 - Use up to 128 paths and 4,096 commands in total. Use M/L/H/V/C/S/Q/T/Z in either case. Convert arcs to curves and flatten groups and transforms.
 - Use unitless numbers with magnitude up to 100,000 and viewBox dimensions of at least 0.01. Control points can extend up to eight times the longest viewBox side beyond the box. Stroke width can reach twice that side.
 - Optional attributes include numeric width and height, fill, stroke, fill-rule, stroke-width, stroke-linecap and stroke-linejoin. Colors can be `none`, `currentColor`, black, white, #RGB or #RRGGBB.
-- Core Graphics scales the artwork proportionally into an 18 pt square. All paint becomes one mask, ivory at rest and tinted for contrast on the active workspace. Use transparency for cutouts.
+- Core Graphics scales the artwork proportionally into an 18 pt square. All paint becomes one mask, tinted with the foreground color at rest and for contrast on the active workspace. Use transparency for cutouts.
 
 ## Controls
 
@@ -72,7 +99,7 @@ For direct executable launches, `ORBITA_LANGUAGE`, `ORBITA_REDUCE_MOTION` (`1` o
 
 A dash or gap means a reading is unavailable. History stays in memory until you quit.
 
-- **Performance** — The graph shows 40 CPU samples, about one per second. CPU or GPU usage of at least 80% turns it yellow, then red after 20 seconds. Critical memory pressure also turns it red. GPU data depends on IOAccelerator. RAM estimates include nonpurgeable internal, wired and compressed pages. Process CPU percentages use one core as the baseline and can exceed 100%.
+- **Performance** — The graph shows 40 CPU samples, about one per second. CPU or GPU usage of at least 80% turns it yellow (amber on light backgrounds), then red after 20 seconds. Critical memory pressure also turns it red. GPU data depends on IOAccelerator. RAM estimates include nonpurgeable internal, wired and compressed pages. Process CPU percentages use one core as the baseline and can exceed 100%.
 - **Wi-Fi** — Link rate measures the wireless connection. Traffic includes all data on the interface. The download graph restarts when opened and scales to the recent peak. macOS may hide the network name. orbita never requests location or scans for networks.
 - **Battery** — A lightning bolt appears only while the Mac is charging. The graph tracks up to 40 minutes of charge at one sample per minute. Health, cycle count and time estimates depend on hardware and macOS.
 - **Audio** — CoreAudio reports device information without recording. Audio, battery and network summaries refresh about every three seconds.

@@ -206,6 +206,7 @@ struct BatteryCondition: Sendable {
 }
 
 struct MetricsMenu: View {
+  @Environment(\.barColors) private var palette
   let item: Widget
   @ObservedObject var data: Samples
   @ObservedObject var metrics: Metrics
@@ -215,7 +216,6 @@ struct MetricsMenu: View {
   @State private var traffic = Traffic()
   @State private var condition = BatteryCondition()
 
-  private let mint = Color(red: 0.55, green: 0.87, blue: 0.75)
   private var network: String {
     WirelessLink.title(enabled: data.wifi, network: data.network, ip: data.ip)
   }
@@ -241,7 +241,7 @@ struct MetricsMenu: View {
             systemImage: item == .system ? "cpu" : item == .wifi ? "wifi"
               : Widget.batterySymbol(level: data.battery ?? 75, isCharging: data.isCharging)
           )
-          .foregroundStyle(accent.color).fontWeight(.semibold).fixedSize()
+          .foregroundStyle(palette.accent).fontWeight(.semibold).fixedSize()
           Spacer(minLength: 0)
           switch item {
           case .system:
@@ -258,7 +258,7 @@ struct MetricsMenu: View {
       }
     }
     .lineLimit(1).font(.system(size: 14, weight: .medium)).monospacedDigit()
-    .foregroundStyle(ivory).padding(.horizontal, 10).frame(maxWidth: 530).frame(
+    .foregroundStyle(palette.foreground).padding(.horizontal, 10).frame(maxWidth: 530).frame(
       height: pinned ? 174 : 44
     )
     .task(id: item == .wifi || pinned ? item : nil) { await refresh() }
@@ -304,10 +304,10 @@ struct MetricsMenu: View {
 
   private func headline(_ label: String, _ value: String, _ caption: String) -> some View {
     VStack(alignment: .leading, spacing: 5) {
-      Text(label).foregroundStyle(accent.color)
+      Text(label).foregroundStyle(palette.accent)
       Text(value).font(.system(size: 26, weight: .semibold, design: .rounded))
         .minimumScaleFactor(0.72).truncationMode(.middle)
-      Text(caption).foregroundStyle(ivory.opacity(0.75))
+      Text(caption).foregroundStyle(palette.foreground.opacity(0.75))
     }
   }
 
@@ -318,13 +318,13 @@ struct MetricsMenu: View {
         headline(
           tr("CPU · recent activity", "CPU · atividade recente"), percent(data.cpu),
           "GPU  \(percent(data.gpu))    ·    RAM  \(percent(data.ram))")
-        Trace(history: data.history, color: accent.color).frame(height: 48)
+        Trace(history: data.history, color: palette.accent).frame(height: 48)
       case .wifi:
         let signal = data.wifi == false ? nil : link.signal
         headline(
           "Wi-Fi · \(signal.map { "\($0) dBm" } ?? "—")", network,
           tr("Download · live", "Download · em tempo real"))
-        Trace(history: data.wifi == false ? [] : traffic.trace, color: mint).frame(height: 48)
+        Trace(history: data.wifi == false ? [] : traffic.trace, color: palette.graph).frame(height: 48)
       case .battery:
         headline(
           tr("Battery", "Bateria"), percent(data.battery),
@@ -336,7 +336,7 @@ struct MetricsMenu: View {
             let levels = metrics.charge.levels
             let index = i - (40 - levels.count)
             let level = index >= 0 ? levels[index] : nil
-            Capsule().fill(level == nil ? Color.clear : mint)
+            Capsule().fill(level == nil ? Color.clear : palette.graph)
               .frame(height: max(2, CGFloat(level ?? 0) * 0.48))
           }
         }.frame(height: 48, alignment: .bottom)
@@ -347,7 +347,7 @@ struct MetricsMenu: View {
 
   private func row(_ title: String, _ value: String?) -> some View {
     HStack(spacing: 8) {
-      Text(title).truncationMode(.middle).foregroundStyle(ivory.opacity(0.78))
+      Text(title).truncationMode(.middle).foregroundStyle(palette.foreground.opacity(0.78))
       Spacer(minLength: 0)
       Text(value ?? "—").fontWeight(.semibold).minimumScaleFactor(0.82).layoutPriority(1)
     }
@@ -361,7 +361,7 @@ struct MetricsMenu: View {
           Text(tr("Top CPU", "Mais CPU"))
           Spacer()
           Text(tr("% of one core", "% de um núcleo"))
-        }.foregroundStyle(accent.color)
+        }.foregroundStyle(palette.accent)
         if let processes, !processes.isEmpty {
           ForEach(processes.indices, id: \.self) { i in
             row(processes[i].name, oneDecimal(processes[i].percent))
@@ -380,7 +380,7 @@ struct MetricsMenu: View {
             NSWorkspace.shared.open(url)
           }
         } label: {
-          Text(tr("Wi-Fi Settings ↗", "Ajustes de Wi-Fi ↗")).foregroundStyle(accent.color).padding(
+          Text(tr("Wi-Fi Settings ↗", "Ajustes de Wi-Fi ↗")).foregroundStyle(palette.accent).padding(
             .vertical, 4)
         }.buttonStyle(Touch())
       case .battery:

@@ -1,6 +1,28 @@
 import Darwin
 import Foundation
 
+enum BarAppearance: String, Sendable {
+  case auto, dark, light
+}
+
+struct ColorOverrides: Sendable {
+  var background: UInt32?
+  var foreground: UInt32?
+  var accent: UInt32?
+
+  fileprivate mutating func set(_ key: String, to value: String) {
+    guard let hex = value.wholeMatch(of: #/#([0-9a-fA-F]{6})/#),
+      let rgb = UInt32(hex.1, radix: 16)
+    else { return }
+    switch key {
+    case "background": background = rgb
+    case "foreground": foreground = rgb
+    case "accent": accent = rgb
+    default: break
+    }
+  }
+}
+
 struct OrbitaConfig {
   static let current = OrbitaConfig(
     directory: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
@@ -9,7 +31,10 @@ struct OrbitaConfig {
 
   private(set) var language: String?
   private(set) var reduceMotion = false
-  private(set) var accent: UInt32?
+  private(set) var appearance: BarAppearance?
+  private(set) var colors = ColorOverrides()
+  private(set) var lightColors = ColorOverrides()
+  private(set) var darkColors = ColorOverrides()
   private(set) var svgs: [String: String] = [:]
   private(set) var symbols: [String: String] = [:]
 
@@ -33,15 +58,15 @@ struct OrbitaConfig {
     return entries.compactMapValues { $0 as? String }
   }
 
-  // Small TOML subset: flat tables, single-line quoted strings and booleans.
+  // Small TOML subset: named tables, single-line quoted strings and booleans.
   private mutating func parse(_ text: String, directory: URL) {
     var section = ""
     for line in text.split(whereSeparator: \.isNewline) {
       let row = line.trimmingCharacters(in: .whitespaces)
       if row.hasPrefix("[") {
-        section =
-          row.wholeMatch(of: #/\[\s*(colors|svgs|symbols)\s*\]\s*(?:#.*)?/#).map { String($0.1) }
-          ?? "unknown"
+        let table = row.wholeMatch(
+          of: #/\[\s*(colors(?:\s*\.\s*(?:light|dark))?|svgs|symbols)\s*\]\s*(?:#.*)?/#)
+        section = table.map { $0.1.filter { !$0.isWhitespace } } ?? "unknown"
         continue
       }
       guard
@@ -58,9 +83,11 @@ struct OrbitaConfig {
       guard let value = Self.string(pair.2), !value.isEmpty else { continue }
       switch section {
       case "" where key == "language": language = value
-      case "colors" where key == "accent":
-        guard let hex = value.wholeMatch(of: #/#([0-9a-fA-F]{6})/#) else { continue }
-        accent = UInt32(hex.1, radix: 16)
+      case "colors" where key == "appearance":
+        if let mode = BarAppearance(rawValue: value) { appearance = mode }
+      case "colors": colors.set(key, to: value)
+      case "colors.light": lightColors.set(key, to: value)
+      case "colors.dark": darkColors.set(key, to: value)
       case "symbols": symbols[key] = value
       case "svgs":
         guard !value.hasPrefix("~"), !value.hasPrefix("//"), !value.contains("://"),

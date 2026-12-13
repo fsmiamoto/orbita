@@ -3,20 +3,28 @@ import Testing
 
 @testable import orbita
 
-@Test func accentConfig() throws {
+@Test func colorConfig() throws {
   let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
   try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
   defer { try? FileManager.default.removeItem(at: directory) }
   let file = directory.appendingPathComponent("config.toml")
-  #expect(OrbitaConfig(directory: directory).accent == nil)
+  let defaults = OrbitaConfig(directory: directory)
+  #expect(defaults.appearance == nil)
+  #expect(defaults.colors.accent == nil)
+  #expect(defaults.colors.background == nil)
+  #expect(defaults.colors.foreground == nil)
   try """
   [colors]
   accent = "#05aBcD" # mixed case
+  background = '#f6f4ff'
+  foreground = "#000000"
   [symbols]
   accent = "star"
   """.write(to: file, atomically: true, encoding: .utf8)
   let config = OrbitaConfig(directory: directory)
-  #expect(config.accent == 0x05ABCD)
+  #expect(config.colors.accent == 0x05ABCD)
+  #expect(config.colors.background == 0xF6F4FF)
+  #expect(config.colors.foreground == 0)
   #expect(config.symbols["accent"] == "star")
 
   for invalid in ["abc123", "#abc", "#12345678", "#+12345", "#12345g", " #123456"] {
@@ -24,8 +32,58 @@ import Testing
     accent = "#123456"
     [colors]
     accent = '\(invalid)'
+    background = "#FFFFFF"
+    foreground = '\(invalid)'
     """.write(to: file, atomically: true, encoding: .utf8)
-    #expect(OrbitaConfig(directory: directory).accent == nil)
+    let partial = OrbitaConfig(directory: directory)
+    #expect(partial.colors.accent == nil)
+    #expect(partial.colors.background == 0xFFFFFF)
+    #expect(partial.colors.foreground == nil)
+  }
+
+  try """
+  background = "#FFFFFF"
+  [colors]
+  background = "#fff"
+  foreground = "#112233"
+  accent = "#9689FF"
+  """.write(to: file, atomically: true, encoding: .utf8)
+  let partial = OrbitaConfig(directory: directory)
+  #expect(partial.colors.background == nil)
+  #expect(partial.colors.foreground == 0x112233)
+  #expect(partial.colors.accent == 0x9689FF)
+}
+
+@Test func appearanceConfig() throws {
+  let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+  defer { try? FileManager.default.removeItem(at: directory) }
+  let file = directory.appendingPathComponent("config.toml")
+  for mode in ["auto", "light", "dark", "unknown"] {
+    try """
+    appearance = "light"
+    [colors]
+    appearance = "\(mode)"
+    accent = "#9689FF"
+    [colors.dark]
+    background = "#10014E"
+    accent = "#bad"
+    [ colors . light ] # daylight
+    appearance = "dark"
+    foreground = '#000000'
+    accent = "#5930bf"
+    [colors.other]
+    background = "#FFFFFF"
+    """.write(to: file, atomically: true, encoding: .utf8)
+    let config = OrbitaConfig(directory: directory)
+    #expect(config.appearance?.rawValue == (mode == "unknown" ? nil : mode))
+    #expect(config.colors.accent == 0x9689FF)
+    #expect(config.colors.background == nil)
+    #expect(config.darkColors.background == 0x10014E)
+    #expect(config.darkColors.accent == nil)
+    #expect(config.lightColors.foreground == 0)
+    #expect(config.lightColors.accent == 0x5930BF)
+    #expect(config.lightColors.background == nil)
   }
 }
 

@@ -1,29 +1,5 @@
 import SwiftUI
 
-struct Accent {
-  let color: Color
-  let foreground: Color
-
-  init(rgb: UInt32?) {
-    guard let rgb else {
-      color = Color(red: 0.776, green: 0.706, blue: 1)
-      foreground = Color(red: 0.086, green: 0.063, blue: 0.129)
-      return
-    }
-    let resolved = Color.Resolved(
-      red: Float((rgb >> 16) & 0xff) / 255, green: Float((rgb >> 8) & 0xff) / 255,
-      blue: Float(rgb & 0xff) / 255)
-    color = Color(resolved)
-    // Pick the higher contrast foreground for the workspace icon and today's date.
-    let luminance =
-      0.2126 * resolved.linearRed + 0.7152 * resolved.linearGreen + 0.0722 * resolved.linearBlue
-    foreground = (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05) ? .black : .white
-  }
-}
-
-let accent = Accent(rgb: OrbitaConfig.current.accent)
-let ivory = Color(red: 0.965, green: 0.957, blue: 1)
-
 private let noMotion = OrbitaConfig.current.reduceMotion
 @MainActor let customSVGs = LocalSVG.load(OrbitaConfig.current.svgs)
 let customSymbols = symbols(OrbitaConfig.current.symbols)
@@ -51,13 +27,14 @@ struct HoverSurface: NSViewRepresentable {
 }
 
 struct Touch: ButtonStyle {
+  @Environment(\.barColors) private var palette
   @State private var over = false
   @Environment(\.accessibilityReduceMotion) var systemReduce
   private var reduce: Bool { systemReduce || noMotion }
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .background(
-        .white.opacity(configuration.isPressed ? 0.23 : over ? 0.13 : 0),
+        palette.overlay.opacity(configuration.isPressed ? 0.23 : over ? 0.13 : 0),
         in: RoundedRectangle(cornerRadius: 8)
       )
       .scaleEffect(configuration.isPressed && !reduce ? 0.92 : 1)
@@ -109,6 +86,7 @@ struct Touch: ButtonStyle {
 
 // Distance from the notch stays independent of the window's outer edge.
 struct Rail: View {
+  @Environment(\.barColors) private var palette
   let target: Double
   let names: [String]
   let drawer: Drawer
@@ -134,7 +112,7 @@ struct Rail: View {
         x: -position + width / 2)
     return ZStack(alignment: .trailing) {
       if names.isEmpty { Image(systemName: "rectangle.slash").frame(width: 33) }
-      tile.foregroundStyle(accent.color)
+      tile.foregroundStyle(palette.accent)
       HStack(spacing: 0) {
         ForEach(names, id: \.self) { name in
           Button {
@@ -149,16 +127,17 @@ struct Rail: View {
           }.accessibilityLabel(name)
             .background(HoverSurface { if online { drawer.hover(.workspace(name), $0) } })
         }
-      }.foregroundStyle(ivory.opacity(0.87)).buttonStyle(Touch())
+      }.foregroundStyle(palette.foreground.opacity(0.87)).buttonStyle(Touch())
       HStack(spacing: 0) {
         ForEach(names, id: \.self) { Glyph(name: $0) }
-      }.foregroundStyle(accent.foreground).compositingGroup().mask(alignment: .trailing) { tile }
+      }.foregroundStyle(palette.onAccent).compositingGroup().mask(alignment: .trailing) { tile }
         .allowsHitTesting(false).accessibilityHidden(true)
     }
   }
 }
 
 struct Island: View {
+  @Environment(\.barColors) private var palette
   let height: CGFloat
   let gap: CGFloat
   @ObservedObject var spaces: Spaces
@@ -189,10 +168,11 @@ struct Island: View {
             .allowsHitTesting(state.pinned).id(state).transition(.opacity)
         }
       }.frame(maxWidth: .infinity).frame(height: state.height, alignment: .top).clipped()
-    }.foregroundStyle(ivory).preferredColorScheme(.dark)
+    }.foregroundStyle(palette.foreground)
       .environment(\.locale, appLocale)
       .background(
-        .black, in: UnevenRoundedRectangle(bottomLeadingRadius: 18, bottomTrailingRadius: 18)
+        palette.background,
+        in: UnevenRoundedRectangle(bottomLeadingRadius: 18, bottomTrailingRadius: 18)
       )
       .animation(reduce ? nil : .spring(duration: 0.235, bounce: 0), value: state)
       .background(HoverSurface { drawer.island($0) })

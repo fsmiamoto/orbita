@@ -64,6 +64,7 @@ struct Trace: View {
 }
 
 struct Widgets: View {
+  @Environment(\.barColors) private var palette
   @ObservedObject var data: Samples
   @ObservedObject var drawer: Drawer
   private var batteryDescription: String {
@@ -71,9 +72,9 @@ struct Widgets: View {
   }
   var status: Color {
     switch data.severity {
-    case .critical: .red
-    case .warning: .yellow
-    case .normal: accent.color
+    case .critical: palette.critical
+    case .warning: palette.warning
+    case .normal: palette.accent
     }
   }
   var body: some View {
@@ -83,7 +84,7 @@ struct Widgets: View {
           drawer.click(.widget(item))
         } label: {
           icon(item).frame(width: item.width, height: 30)
-            .foregroundStyle(drawer.state.item == .widget(item) ? accent.color : ivory)
+            .foregroundStyle(drawer.state.item == .widget(item) ? palette.accent : palette.foreground)
         }.accessibilityLabel(item.title)
           .accessibilityValue(Text(batteryDescription), isEnabled: item == .battery)
           .background(HoverSurface { drawer.hover(.widget(item), $0) })

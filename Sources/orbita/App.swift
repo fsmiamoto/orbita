@@ -152,7 +152,8 @@ final class Panel: NSPanel {
       geometry = size
       let host = NSHostingView(
         rootView: Island(
-          height: h, gap: gap, spaces: spaces, drawer: drawer, samples: samples, metrics: metrics))
+          height: h, gap: gap, spaces: spaces, drawer: drawer, samples: samples, metrics: metrics
+        ).modifier(BarTheme(config: .current)))
       host.sizingOptions = []
       panel.contentView = host
     }
