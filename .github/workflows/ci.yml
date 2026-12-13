@@ -19,8 +19,4 @@ jobs:
         with:
           persist-credentials: false
       - run: swift --version
-      - run: make format
-      - run: git diff --binary | gzip | base64
-      - run: make lint
-      - if: success() || failure()
-        run: make test app
+      - run: make check
