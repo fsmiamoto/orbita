@@ -14,7 +14,7 @@ struct Glyph: View {
       if let image = svgs[name] { return .svg(image) }
       if let symbol = overrides[name] { return .symbol(symbol) }
       switch name {
-      case "2", "Brave": return .compass
+      case "Brave": return .compass
       case "Mail": return .envelope
       case "Notes": return .note
       case "Term": return .terminal

@@ -5,7 +5,7 @@ import Testing
 
 @Test func workspaceMarks() {
   let expected: [String: Glyph.Mark] = [
-    "2": .compass, "Brave": .compass, "Mail": .envelope, "Notes": .note,
+    "Brave": .compass, "Mail": .envelope, "Notes": .note,
     "GitHub": .code, "Grok": .orbit, "Jira": .issue, "Slack": .hash, "Cal": .calendar,
     "Term": .terminal, "Anki": .star, "ChatGPT": .sparkle, "WhatsApp": .conversation,
   ]
@@ -25,6 +25,7 @@ import Testing
   #expect(Glyph.Mark.resolve("Term", overrides: overrides) == .symbol("terminal.fill"))
   #expect(Glyph.Mark.resolve("Work", overrides: overrides) == .symbol("briefcase"))
   #expect(Glyph.Mark.resolve("term", overrides: overrides) == .initial("T"))
+  #expect(Glyph.Mark.resolve("2", overrides: overrides) == .initial("2"))
   #expect(Glyph.Mark.resolve("3", overrides: overrides) == .initial("3"))
   #expect(Glyph.Mark.resolve("👩‍💻 Dev", overrides: overrides) == .initial("👩‍💻"))
 }
