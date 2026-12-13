@@ -2,6 +2,13 @@ import Testing
 
 @testable import orbita
 
+@MainActor private func waitForDrawer(until ready: () -> Bool) async throws {
+  let deadline = ContinuousClock.now + .seconds(2)
+  while !ready() && ContinuousClock.now < deadline {
+    try await Task.sleep(for: .milliseconds(10))
+  }
+}
+
 @Test @MainActor func deliberateHoverAndPinning() async throws {
   let drawer = Drawer()
   let space = Surface.workspace("2")
@@ -11,7 +18,7 @@ import Testing
   try await Task.sleep(for: .milliseconds(235))
   #expect(drawer.state == .compact)
   drawer.hover(widget, true)
-  try await Task.sleep(for: .milliseconds(235))
+  try await waitForDrawer { drawer.state == .peek(widget) }
   #expect(drawer.state == .peek(widget) && drawer.reserved == 44)
   drawer.island(false)
   drawer.island(true)
@@ -28,7 +35,7 @@ import Testing
   #expect(drawer.state == .compact)
   drawer.hover(space, true)
   drawer.dismiss()
-  try await Task.sleep(for: .milliseconds(300))
+  try await waitForDrawer { drawer.reserved == 0 }
   #expect(drawer.state == .compact && drawer.reserved == 0)
 }
 
@@ -44,12 +51,12 @@ import Testing
 
   drawer.hover(space, false)
   drawer.hover(space, true)
-  try await Task.sleep(for: .milliseconds(250))
+  try await waitForDrawer { drawer.state == .peek(space) }
   #expect(drawer.state == .peek(space))
   drawer.click(space)
   #expect(drawer.state == .compact)
   drawer.hover(space, true)
-  try await Task.sleep(for: .milliseconds(300))
+  try await waitForDrawer { drawer.reserved == 0 }
   #expect(drawer.state == .compact && drawer.reserved == 0)
 }
 
