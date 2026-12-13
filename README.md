@@ -12,6 +12,9 @@ AeroSpace workspaces on the left, system stats and audio controls on the right.
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/workspace.png" width="764" alt="Hovering over the Term workspace in AeroSpace shows one cmux window">
+</p>
+<p align="center">
   <img src="docs/screenshots/peek.png" width="764" alt="Hovering over performance shows CPU, GPU and RAM usage">
 </p>
 <p align="center">
