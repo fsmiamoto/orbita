@@ -2,9 +2,36 @@
 
 ## Running orbita
 
-Install with `brew install fsmiamoto/tap/orbita`. Homebrew builds the macOS app from source. Run `orbita` to launch it at the notch, or `orbita --preview` to try it 54 pt below the top edge. You can close the terminal.
+### Applications and Spotlight
 
-Right-click the bar and choose **Quit orbita** before changing launch options or upgrading with `brew upgrade fsmiamoto/tap/orbita`. The app leaves SketchyBar alone. If you previously used `./live`, quit that session first and hide SketchyBar separately if needed.
+On Apple silicon with macOS 15 or later, the Homebrew cask installs `Orbita.app` in Applications. Run these commands for a new install. The trust command applies only to this cask.
+
+```sh
+brew trust --cask fsmiamoto/tap/orbita
+brew install --cask fsmiamoto/tap/orbita
+```
+
+Open **Orbita** from Spotlight or Finder. It runs at the notch without a Dock icon. The download is ad hoc signed and has no Apple notarization. If your Mac requires a notarized download, use the source build below where permitted.
+
+Right-click the bar and choose **Quit orbita** before changing launch options or upgrading. Run `brew upgrade --cask fsmiamoto/tap/orbita`, then reopen the app. The command `orbita` launches the same app. Use `orbita --preview` to try it 54 pt below the top edge.
+
+### Switching from the Homebrew formula
+
+Quit orbita and unlink the old command before installing the cask. Your configuration and installed browser extension stay in place.
+
+```sh
+brew update
+brew unlink --formula fsmiamoto/tap/orbita
+brew trust --cask fsmiamoto/tap/orbita
+brew install --cask --adopt fsmiamoto/tap/orbita
+orbita --version
+```
+
+The `--adopt` option lets Homebrew manage a matching copy already in Applications. If the versions differ, move the older copy out of Applications before installing. Check `~/Applications` as well if Spotlight still shows an older build. Once the cask works, you can remove the unlinked formula with `brew uninstall --formula fsmiamoto/tap/orbita`.
+
+### Building from source
+
+On Intel or Apple silicon, use `brew install --formula fsmiamoto/tap/orbita` with macOS 15+ and Swift 6 (Xcode or Command Line Tools). Start the bar with `orbita` and update it with `brew upgrade --formula fsmiamoto/tap/orbita`. The app leaves SketchyBar alone. If you previously used `./live`, quit that session first and hide SketchyBar separately if needed.
 
 ## Start with AeroSpace
 
@@ -106,7 +133,14 @@ For direct executable launches, `ORBITA_LANGUAGE`, `ORBITA_REDUCE_MOTION` (`1` o
 
 ### Browser extension
 
-One optional [Orbita extension](../Browser/Orbita) connects both YouTube Music and Devin. Quit the running copy of orbita. For a Homebrew installation, run the following commands after installing or upgrading.
+One optional [Orbita extension](../Browser/Orbita) connects both YouTube Music and Devin. Quit the running copy of orbita. With the Homebrew cask, run these commands after installing or upgrading.
+
+```sh
+orbita --install-browser
+orbita
+```
+
+With the source formula, use the installer in its Homebrew prefix.
 
 ```sh
 "$(brew --prefix fsmiamoto/tap/orbita)/libexec/scripts/install-browser"
@@ -168,4 +202,5 @@ A dash or gap means a reading is unavailable. History stays in memory until you 
 - `node --test Browser/test.cjs` checks the extension with Playwright and its Chromium installed. It uses local fixtures.
 - `make test` runs Swift Testing with Xcode or the standalone Command Line Tools.
 - `make app` builds `.build/orbita.app` with an ad hoc signature. Open it with `open .build/orbita.app`.
+- `make cask` builds and verifies the Apple silicon cask archive under `.build/`. Upload it to the matching release and update the version and SHA-256 in the tap’s `Casks/orbita.rb`. To package an existing release build from the same sources, run `./scripts/package-cask /path/to/orbita.app`.
 - `make install` copies the app to `~/Applications` for a local install without Homebrew.

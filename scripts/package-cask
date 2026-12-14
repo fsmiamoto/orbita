@@ -1,0 +1,32 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+app=${1:-.build/orbita.app}
+version=$(plutil -extract CFBundleShortVersionString raw Packaging/Info.plist)
+if [ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" != "$version" ]; then
+  echo "Expected an Orbita $version app bundle." >&2
+  exit 1
+fi
+codesign --verify --strict "$app"
+lipo "$app/Contents/MacOS/orbita" -verify_arch arm64
+
+mkdir -p .build
+work=$(mktemp -d .build/cask.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+stage="$work/contents"
+mkdir -p "$stage/bin" "$stage/Browser" "$stage/scripts"
+ditto "$app" "$stage/Orbita.app"
+install -m 755 scripts/orbita "$stage/bin/"
+install -m 755 scripts/install-browser scripts/browser-host "$stage/scripts/"
+ditto Browser/Orbita "$stage/Browser/Orbita"
+
+archive=".build/orbita-$version-cask-arm64.zip"
+ditto -c -k --norsrc "$stage" "$work/package.zip"
+ditto -x -k "$work/package.zip" "$work/check"
+codesign --verify --strict "$work/check/Orbita.app"
+ln -s check/bin/orbita "$work/orbita"
+test "$("$work/orbita" --version)" = "$version"
+HOME="$PWD/$work/home" "$work/orbita" --install-browser >/dev/null
+diff -r Browser/Orbita "$work/home/Library/Application Support/orbita/Browser"
+mv "$work/package.zip" "$archive"
+shasum -a 256 "$archive"

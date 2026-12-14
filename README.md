@@ -23,12 +23,15 @@ AeroSpace workspaces on the left, system stats, music and audio controls on the 
 
 ## Install
 
-Requires macOS 15+, Swift 6 (Xcode or Command Line Tools) and [AeroSpace](https://github.com/nikitabobko/AeroSpace).
+On Apple silicon with macOS 15 or later, install Orbita in Applications and open it from Spotlight.
 
 ```sh
-brew install fsmiamoto/tap/orbita
-orbita
+brew trust --cask fsmiamoto/tap/orbita
+brew install --cask fsmiamoto/tap/orbita
 ```
+
+Already using the formula, or on an Intel Mac? See [installation and migration](docs/guide.md#running-orbita).
+Install [AeroSpace](https://github.com/nikitabobko/AeroSpace) to see your workspaces.
 
 For the optional music widget, run `brew install media-control` and restart orbita.
 One optional [browser extension](docs/guide.md#browser-extension) adds YouTube Music controls and unread Devin bot previews in Brave or Chrome.
