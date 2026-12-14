@@ -5,7 +5,7 @@ struct YouTubeTrack: Decodable, Sendable {
   let title: String
   let artist: String?
   private let url: String?
-  var artwork: CGImage?
+  var artwork: CoverArt?
 
   enum CodingKeys: String, CodingKey {
     case title, artist
@@ -73,10 +73,10 @@ struct YouTubeSnapshot: Decodable, Sendable {
 
   var urls: Set<URL> { Set(([current] + queue).compactMap(\.thumbnail)) }
 
-  mutating func apply(_ images: [URL: CGImage]) {
-    current.artwork = current.thumbnail.flatMap { images[$0] }
+  mutating func apply(_ covers: [URL: CoverArt]) {
+    current.artwork = current.thumbnail.flatMap { covers[$0] }
     for index in queue.indices {
-      queue[index].artwork = queue[index].thumbnail.flatMap { images[$0] }
+      queue[index].artwork = queue[index].thumbnail.flatMap { covers[$0] }
     }
   }
 }
@@ -94,7 +94,7 @@ enum YouTubeArtwork {
     ) { completionHandler(nil) }
   }
 
-  static func load(_ url: URL) async -> CGImage? {
+  static func load(_ url: URL) async -> CoverArt? {
     guard
       let (data, response) = try? await session.data(for: URLRequest(url: url, timeoutInterval: 6)),
       data.count < 4_194_304, response.mimeType?.hasPrefix("image/") == true,
@@ -106,6 +106,6 @@ enum YouTubeArtwork {
         kCGImageSourceCreateThumbnailFromImageAlways: true,
         kCGImageSourceThumbnailMaxPixelSize: 384,
         kCGImageSourceShouldCacheImmediately: true,
-      ] as CFDictionary)
+      ] as CFDictionary).map(CoverArt.init)
   }
 }

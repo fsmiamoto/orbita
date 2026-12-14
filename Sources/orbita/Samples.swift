@@ -60,6 +60,7 @@ struct AudioSnapshot: Sendable {
   @Published private(set) var gpu: Int?
   @Published private(set) var ram: Int?
   @Published private(set) var history: [Int?] = []
+  private(set) var historyTimes: [TimeInterval?] = []
   @Published private(set) var severity: Severity = .normal
   @Published private(set) var battery: Int?
   @Published private(set) var isCharging = false
@@ -191,14 +192,15 @@ struct AudioSnapshot: Sendable {
     }
   }
 
-  private var lastSample: TimeInterval?
   func record(cpu: Int?, gpu: Int?, ram: Int?, pressure: Bool, at time: TimeInterval) {
     self.cpu = cpu
     self.gpu = gpu
     self.ram = ram
-    if let lastSample, time - lastSample > 2.5 { history.append(nil) }
-    lastSample = time
-    history = Array(history.suffix(39)) + [cpu]
+    let lastSample = historyTimes.last ?? nil
+    let gap = lastSample.map { time - $0 > 2.5 } ?? false
+    let keep = 40 - (gap ? 2 : 1)
+    historyTimes = Array(historyTimes.suffix(keep)) + (gap ? [nil, time] : [time])
+    history = Array(history.suffix(keep)) + (gap ? [nil, cpu] : [cpu])
     severity = monitor.update(cpu: cpu, gpu: gpu, pressure: pressure, at: time)
   }
 }
@@ -215,7 +217,9 @@ private actor Reader {
     let critical =
       sysctlbyname("kern.memorystatus_vm_pressure_level", &pressure, &size, nil, 0) == 0
       && pressure == 4
-    return (cpu(host), gpu(), ram(host), critical, ProcessInfo.processInfo.systemUptime)
+    // Darwin’s monotonic clock includes sleep, unlike systemUptime.
+    let time = Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9
+    return (cpu(host), gpu(), ram(host), critical, time)
   }
 
   private func cpu(_ host: host_t) -> Int? {

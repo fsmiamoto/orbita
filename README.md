@@ -5,7 +5,7 @@
 
 A status bar.
 
-AeroSpace workspaces on the left, system stats, music and audio controls on the right.
+AeroSpace workspaces on the left, system stats, Bluetooth, music and audio controls on the right.
 
 <p align="center">
   <img src="docs/screenshots/bar.png" width="764" alt="Compact bar with AeroSpace workspaces and system widgets">

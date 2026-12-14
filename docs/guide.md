@@ -53,6 +53,7 @@ reduce_motion = false
 auto_hide = false
 
 [widgets]
+bluetooth = true
 devin = true
 
 [colors]
@@ -72,6 +73,8 @@ Term = "terminal.fill"
 All settings are optional. Put top-level settings before the tables. Use `pt-BR` for Brazilian Portuguese; English (US) is the default and fallback. The clock always uses 24-hour time. macOS Reduce Motion takes precedence.
 
 The bar stays visible by default. An explicit `auto_hide` setting takes priority over the `--auto-hide` launch flag. The right-click toggle only affects the current session.
+
+Set `bluetooth = false` under `[widgets]` to hide the Bluetooth widget. It’s on by default.
 
 Set `devin = false` under `[widgets]` to hide the Devin widget and stop the extension from reading bot cards. YouTube Music keeps working. Devin is enabled by default when the browser host is installed.
 
@@ -104,7 +107,7 @@ Both palettes work without overrides. To customize them, use quoted `"#RRGGBB"` 
 
 - `background` fills the bar and panels. The dark palette defaults to black to blend into the notch. The light palette defaults to `"#F6F4FF"`.
 - `foreground` sets the text and icons.
-- `accent` highlights the active workspace, controls, calendar and normal CPU graph. The focused icon and today’s date use contrasting text on a custom accent.
+- `accent` highlights the active workspace, controls, calendar and normal CPU graph. A short underline follows the focused icon. The selected date uses contrasting text on the accent.
 
 Orbita chooses default text, highlights, controls and graph colors based on the brightness of the resulting background. Explicit colors take precedence. Invalid values are ignored individually.
 
@@ -119,7 +122,7 @@ For direct executable launches, `ORBITA_LANGUAGE`, `ORBITA_REDUCE_MOTION` (`1` o
 - Use up to 128 paths and 4,096 commands in total. Use M/L/H/V/C/S/Q/T/Z in either case. Convert arcs to curves and flatten groups and transforms.
 - Use unitless numbers with magnitude up to 100,000 and viewBox dimensions of at least 0.01. Control points can extend up to eight times the longest viewBox side beyond the box. Stroke width can reach twice that side.
 - Optional attributes include numeric width and height, fill, stroke, fill-rule, stroke-width, stroke-linecap and stroke-linejoin. Colors can be `none`, `currentColor`, black, white, #RGB or #RRGGBB.
-- Core Graphics scales the artwork proportionally into an 18 pt square. All paint becomes one mask, tinted with the foreground color at rest and for contrast on the active workspace. Use transparency for cutouts.
+- Core Graphics scales the artwork proportionally into an 18 pt square. All paint becomes one mask, tinted with the foreground color at rest and with the accent on the active workspace. Use transparency for cutouts.
 
 ## Controls
 
@@ -129,7 +132,8 @@ For direct executable launches, `ORBITA_LANGUAGE`, `ORBITA_REDUCE_MOTION` (`1` o
 - **Workspaces** — Hover to preview. Click to switch workspaces and close any open panel. orbita shows occupied workspaces and the focused one in AeroSpace order. A dimmed list means AeroSpace is disconnected.
 - **Windows** — Option-click a workspace to pin its window list without switching workspaces. Click a window title to focus it. Reopen the panel to refresh the list. orbita reads names and titles locally without capturing window contents.
 - **Wi-Fi** — Click **Wi-Fi Settings** to open System Settings.
-- **Music** — Install [media-control](https://github.com/ungive/media-control) with `brew install media-control` and restart orbita. Hover over the music note to see the current track and artist. Click to see album art, follow playback progress when timing is available and control the active macOS media session (previous, play/pause, next). Available controls and artwork depend on the player. Orbita listens for playback changes while running and keeps the current track and a thumbnail in memory. It stores no listening history.
+- **Bluetooth** — Hover to see the connected device with the lowest reported charge. Click to see all paired devices, connected first. In `Orbita.app`, use **Connect** or **Disconnect** next to a device. macOS may ask for Bluetooth access on the first action. Use **Bluetooth Settings** to pair a new device, change radio power or manage devices that don’t support direct controls. Bare executables (`swift run` and the source formula) show the list and Settings shortcut only.
+- **Music** — Install [media-control](https://github.com/ungive/media-control) with `brew install media-control` and restart orbita. Hover over the cover or note for the track and artist. Click to open the sleeve, see progress when timing is available and control the active macOS media session (previous, play/pause, next). A note stands in for missing artwork. Available controls and artwork depend on the player. Orbita listens for playback changes while running and keeps the current track and a thumbnail in memory. It stores no listening history.
 - **Audio** — Choose a default output or drag the volume slider. Volume changes on release. Some outputs have fixed volume. The input is read-only.
 
 ### Browser extension
@@ -162,7 +166,7 @@ The extension runs only on `music.youtube.com` and `app.devin.ai`. Each widget g
 
 ### YouTube Music
 
-Click the note to see up to three upcoming songs. Select one to play it, drag the progress bar to seek or click the thumb to toggle a like on your signed-in account. YouTube Music starts pinned so a video in another tab won't take over the controls. Unpin it to follow the macOS media session when `media-control` is available. Closing the music tab restores the standard player.
+Click the cover or note to see up to three upcoming songs when the player supplies a queue. Select one to play it, drag the progress bar to seek or click the thumb to toggle a like on your signed-in account. YouTube Music starts pinned so a video in another tab won't take over the controls. Unpin it to follow the macOS media session when `media-control` is available. Closing the music tab restores the standard player.
 
 The extension reads the visible player and queue. Orbita fetches thumbnails from Google image hosts and keeps the current queue in memory. YouTube layout changes can affect the controls.
 
@@ -191,11 +195,12 @@ The installer also copies the extension to `~/Library/Application Support/orbita
 
 A dash or gap means a reading is unavailable. History stays in memory until you quit.
 
-- **Performance** — The graph shows 40 CPU samples, about one per second. CPU or GPU usage of at least 80% turns it yellow (amber on light backgrounds), then red after 20 seconds. Critical memory pressure also turns it red. GPU data depends on IOAccelerator. RAM estimates include nonpurgeable internal, wired and compressed pages. Process CPU percentages use one core as the baseline and can exceed 100%.
+- **Performance** — Each dot column shows one of the last seven CPU readings, newest on the right. Each lit dot represents up to 20%; zero stays dim. Hover for CPU, GPU and RAM. Pin to see up to 40 samples (about one per second) and the busiest processes. Click or drag across the bars to read CPU usage and seconds before the latest sample. Live readings keep updating. CPU or GPU usage of at least 80% turns it yellow (amber on light backgrounds), then red after 20 seconds. Critical memory pressure also turns it red. GPU data depends on IOAccelerator. RAM estimates include nonpurgeable internal, wired and compressed pages. Process CPU percentages use one core as the baseline and can exceed 100%.
 - **Wi-Fi** — Link rate measures the wireless connection. Traffic includes all data on the interface. The download graph restarts when opened and scales to the recent peak. macOS may hide the network name. orbita never requests location or scans for networks.
+- **Bluetooth** — Orbita reads the local macOS Bluetooth report while the panel is open and after a connection request. It doesn’t scan for nearby devices. Charge rings appear only when macOS reports a level, including separate earbuds and case when available. Yellow means 20% or less, red 10% or less.
 - **Battery** — A lightning bolt appears only while the Mac is charging. The graph tracks up to 40 minutes of charge at one sample per minute. Health, cycle count and time estimates depend on hardware and macOS.
 - **Audio** — CoreAudio reports device information without recording. Audio, battery and network summaries refresh about every three seconds.
-- **Clock** — The calendar uses local time. Tokyo and São Paulo use their own time zones. orbita reads no calendar events.
+- **Clock** — Hover for the local date and time. Pin, browse months with the arrows and select a local date. Click either city to change its time zone (defaults: Tokyo and São Paulo). Choose Curitiba for the Jardim Botânico greenhouse on São Paulo time. Drag the ruler up to 12 hours either way in 15-minute steps. Both cities show the same instant. Picking a date or moving the ruler pauses the comparison; **Now** returns to live time. Choices last until you quit. orbita reads no calendar events.
 
 ## Development
 

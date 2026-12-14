@@ -20,6 +20,8 @@
   <string>10</string>
   <key>LSMinimumSystemVersion</key>
   <string>15.0</string>
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>Orbita uses Bluetooth to connect or disconnect a paired device when you select it.</string>
   <key>LSUIElement</key>
   <true/>
 </dict>

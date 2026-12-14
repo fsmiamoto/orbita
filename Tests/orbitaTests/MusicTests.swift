@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 
@@ -44,6 +45,115 @@ private func event(_ payload: String, diff: Bool = false) -> Data {
       .track(MusicTrack(title: "Radio", artist: nil, album: nil, isPlaying: true)),
       .track(MusicTrack(title: "Radio", artist: nil, album: nil, isPlaying: false)),
     ])
+}
+
+@Test func coverArtSamplesVisibleColorInSRGBAndSoftensExtremes() throws {
+  let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+  let context = try #require(
+    CGContext(
+      data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 32, space: space,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+  context.clear(CGRect(x: 0, y: 0, width: 8, height: 8))
+  let empty = try #require(context.makeImage())
+  let transparent = CoverArt(empty)
+  #expect(transparent.tint == nil)
+  #expect(transparent.image == nil)
+
+  context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+  context.fill(CGRect(x: 0, y: 0, width: 4, height: 8))
+  let image = try #require(context.makeImage())
+  let visible = CoverArt(image)
+  #expect(visible.image === image)
+  let tint = try #require(visible.tint)
+  #expect((tint.colorSpace?.name as String?) == (CGColorSpace.sRGB as String))
+  let rgba = try #require(tint.components)
+  try #require(rgba.count == 4)
+  #expect(rgba[0] > 0.7 && rgba[0] < 1)
+  #expect(rgba[1] > 0 && rgba[1] < 0.3 && rgba[2] == rgba[1])
+  #expect(rgba[3] == 1)
+}
+
+@Test func musicFeedScopesLateArtworkAndTintToTheCurrentTitle() throws {
+  var feed = MusicFeed()
+  var snapshot = MusicSnapshot()
+  func update(_ payload: String) {
+    feed.consume(event(payload, diff: true)) { snapshot = $0 }
+  }
+  let art = #"{"artworkData":"\#(pixel)"}"#
+  update(#"{"title":"A"}"#)
+  update(art)
+  let cover = try #require(snapshot.artwork)
+  let tint = try #require(cover.tint)
+  update(#"{"playing":false,"elapsedTimeMicros":1000000}"#)
+  #expect(snapshot.artwork?.image === cover.image)
+  #expect(snapshot.artwork?.tint === tint)
+  update(#"{"artist":"Original","album":"First"}"#)
+  #expect(snapshot.artwork?.image === cover.image)
+  update(#"{"title":"A","artist":"Cover band","album":"Live"}"#)
+  #expect(snapshot.artwork == nil)
+  update(art)
+  update(#"{"album":"Studio"}"#)
+  #expect(snapshot.artwork == nil)
+  update(art)
+  update(#"{"title":"B"}"#)
+  #expect(snapshot.artwork == nil)
+  update(art)
+  #expect(snapshot.artwork?.tint != nil)
+  update(#"{"title":null}"#)
+  #expect(snapshot.state == .idle && snapshot.artwork == nil)
+  update(art)
+  update(#"{"title":"C"}"#)
+  #expect(snapshot.artwork == nil)
+  update(#"{"title":"D","artworkData":"\#(pixel)"}"#)
+  #expect(snapshot.artwork?.tint != nil)
+}
+
+@Test(arguments: [false, true])
+func musicFeedKeepsNewArtworkWhenInheritedMetadataIsReplaced(lateArtwork: Bool) throws {
+  var feed = MusicFeed()
+  var snapshot = MusicSnapshot()
+  func update(_ payload: String) {
+    feed.consume(event(payload, diff: true)) { snapshot = $0 }
+  }
+  update(#"{"title":"A","artist":"X","album":"First"}"#)
+  if lateArtwork {
+    update(#"{"title":"B"}"#)
+    update(#"{"artworkData":"\#(pixel)"}"#)
+  } else {
+    update(#"{"title":"B","artworkData":"\#(pixel)"}"#)
+  }
+  let cover = try #require(snapshot.artwork)
+  let tint = try #require(cover.tint)
+  #expect(
+    snapshot.state == .track(MusicTrack(title: "B", artist: "X", album: "First", isPlaying: nil)))
+  update(#"{"artist":"Y"}"#)
+  #expect(snapshot.artwork?.image === cover.image)
+  update(#"{"album":"Second"}"#)
+  #expect(snapshot.artwork?.image === cover.image)
+  #expect(snapshot.artwork?.tint === tint)
+  update(#"{"artist":"Z"}"#)
+  #expect(snapshot.artwork == nil)
+}
+
+@Test func youtubeAppliesCachedArtworkOnlyToMatchingTracks() throws {
+  let data = Data(
+    """
+    {"token":"tab","playing":true,"current":{"title":"A","artwork":"https://i.ytimg.com/a"},
+     "queue":[{"title":"B","artwork":"https://i.ytimg.com/b"}]}
+    """.utf8)
+  var youtube = try #require(YouTubeSnapshot.decode(data))
+  let current = try #require(youtube.current.thumbnail)
+  let queued = try #require(youtube.queue.first?.thumbnail)
+  var feed = MusicFeed()
+  var artwork: CoverArt?
+  feed.consume(event(#"{"title":"A","artworkData":"\#(pixel)"}"#)) { artwork = $0.artwork }
+  let cover = try #require(artwork)
+  youtube.apply([current: cover])
+  #expect(youtube.display.artwork?.image === cover.image)
+  #expect(youtube.queue.first?.artwork == nil)
+  youtube.apply([queued: cover])
+  #expect(youtube.display.artwork == nil)
+  #expect(youtube.queue.first?.artwork?.tint === cover.tint)
 }
 
 @Test func musicFeedMergesLateArtworkAndClearsItOnNullOrReplacement() {
@@ -179,4 +289,22 @@ private func event(_ payload: String, diff: Bool = false) -> Data {
   #expect(music.display.state == .track(next) && !music.changingTrack)
   music.receive(MusicSnapshot())
   #expect(music.display.state == .idle)
+}
+
+@Test func musicFeedReusesOnlyConfirmedAlbumCover() throws {
+  var feed = MusicFeed()
+  var snapshot = MusicSnapshot()
+  func update(_ payload: String) {
+    feed.consume(event(payload, diff: true)) { snapshot = $0 }
+  }
+  update(#"{"title":"A","artist":"X","album":"First","artworkData":"\#(pixel)"}"#)
+  let cover = try #require(snapshot.artwork)
+  update(#"{"title":"B","artist":"X","album":"First"}"#)
+  #expect(snapshot.artwork?.image === cover.image)
+  #expect(snapshot.artwork?.tint === cover.tint)
+  update(#"{"title":"C","artist":"X","album":"First","artworkData":null}"#)
+  #expect(snapshot.artwork == nil)
+  update(#"{"artworkData":"\#(pixel)"}"#)
+  update(#"{"title":"D"}"#)
+  #expect(snapshot.artwork == nil)
 }

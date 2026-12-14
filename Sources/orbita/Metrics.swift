@@ -315,10 +315,7 @@ struct MetricsMenu: View {
     VStack(alignment: .leading, spacing: 13) {
       switch item {
       case .system:
-        headline(
-          tr("CPU · recent activity", "CPU · atividade recente"), percent(data.cpu),
-          "GPU  \(percent(data.gpu))    ·    RAM  \(percent(data.ram))")
-        Trace(history: data.history, color: palette.accent).frame(height: 48)
+        PulseHistory(data: data)
       case .wifi:
         let signal = data.wifi == false ? nil : link.signal
         headline(

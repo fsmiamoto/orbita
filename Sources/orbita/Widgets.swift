@@ -4,6 +4,7 @@ enum Widget: String, CaseIterable {
   case devin = "Devin"
   case system = "Performance"
   case wifi = "Wi-Fi"
+  case bluetooth = "Bluetooth"
   case music = "Music"
   case sound = "Sound"
   case battery = "Battery"
@@ -11,7 +12,7 @@ enum Widget: String, CaseIterable {
   var title: String {
     switch self {
     case .system: tr(rawValue, "Desempenho")
-    case .wifi, .devin: rawValue
+    case .wifi, .bluetooth, .devin: rawValue
     case .music: tr(rawValue, "Música")
     case .sound: tr(rawValue, "Som")
     case .battery: tr(rawValue, "Bateria")
@@ -21,8 +22,7 @@ enum Widget: String, CaseIterable {
   var width: CGFloat {
     switch self {
     case .devin: 52
-    case .system: 66
-    case .wifi, .music, .sound: 35
+    case .system, .wifi, .bluetooth, .music, .sound: 35
     case .battery: 76
     case .clock: 62
     }
@@ -30,6 +30,7 @@ enum Widget: String, CaseIterable {
   static let visible = allCases.filter {
     switch $0 {
     case .devin: Devin.enabled
+    case .bluetooth: OrbitaConfig.current.bluetoothEnabled
     case .music: Music.binary != nil || BrowserFeed.youtubeMusic.installed
     default: true
     }
@@ -75,34 +76,58 @@ struct Trace: View {
 }
 
 struct Widgets: View {
-  @Environment(\.barColors) private var palette
   @ObservedObject var data: Samples
-  @ObservedObject var drawer: Drawer
-  @ObservedObject var devin: Devin
-  private var batteryDescription: String {
-    [data.battery.map { "\($0)%" }, data.power].compactMap { $0 }.joined(separator: ", ")
+  let drawer: Drawer
+  let devin: Devin
+  let music: Music
+
+  var body: some View {
+    // Only the meter needs to redraw when a new CPU sample arrives.
+    WidgetRow(data: data, drawer: drawer, devin: devin, music: music,
+      battery: data.battery, isCharging: data.isCharging, power: data.power,
+      wifi: data.wifi, volume: data.volume, muted: data.muted)
   }
-  var status: Color {
-    switch data.severity {
-    case .critical: palette.critical
-    case .warning: palette.warning
-    case .normal: palette.accent
-    }
+}
+
+private struct WidgetRow: View {
+  @Environment(\.barColors) private var palette
+  let data: Samples
+  let drawer: Drawer
+  @ObservedObject var devin: Devin
+  let music: Music
+  let battery: Int?
+  let isCharging: Bool
+  let power: String?
+  let wifi: Bool?
+  let volume: Int?
+  let muted: Bool?
+  private var batteryDescription: String {
+    [battery.map { "\($0)%" }, power].compactMap { $0 }.joined(separator: ", ")
   }
   var body: some View {
     HStack(spacing: 0) {
       ForEach(Widget.visible, id: \.self) { item in
-        Button {
-          drawer.click(.widget(item))
-        } label: {
-          icon(item).frame(width: item.width, height: 30)
-            .foregroundStyle(drawer.state.item == .widget(item) ? palette.accent : palette.foreground)
-        }.accessibilityLabel(item.title)
-          .accessibilityValue(Text(devin.summary), isEnabled: item == .devin)
-          .accessibilityValue(Text(batteryDescription), isEnabled: item == .battery)
-          .background(HoverSurface { drawer.hover(.widget(item), $0) })
+        slot(item)
+          .modifier(SlotTint(item: item, drawer: drawer))
+          .buttonStyle(Touch { drawer.hover(.widget(item), $0) })
       }
-    }.buttonStyle(Touch()).font(.system(size: 16, weight: .medium))
+    }.font(.system(size: 16, weight: .medium))
+  }
+
+  @ViewBuilder private func slot(_ item: Widget) -> some View {
+    if item == .system {
+      DotsSlot(data: data, drawer: drawer)
+    } else if item == .music {
+      MusicSlot(music: music, drawer: drawer)
+    } else {
+      Button {
+        drawer.click(.widget(item))
+      } label: {
+        icon(item).frame(width: item.width, height: 30)
+      }.accessibilityLabel(item.title)
+        .accessibilityValue(Text(devin.summary), isEnabled: item == .devin)
+        .accessibilityValue(Text(batteryDescription), isEnabled: item == .battery)
+    }
   }
   @ViewBuilder func icon(_ item: Widget) -> some View {
     switch item {
@@ -115,34 +140,43 @@ struct Widgets: View {
             .frame(minWidth: 17, minHeight: 17).background(palette.accent, in: Capsule())
         }
       }
-    case .system: Trace(history: data.history, color: status).frame(width: 52, height: 22)
     case .wifi:
-      Image(systemName: data.wifi.map { $0 ? "wifi" : "wifi.slash" } ?? "wifi.exclamationmark")
-    case .music:
-      Image(systemName: "music.note")
+      Image(systemName: wifi.map { $0 ? "wifi" : "wifi.slash" } ?? "wifi.exclamationmark")
+    case .bluetooth: BluetoothGlyph()
+    case .system, .music: EmptyView()
     case .sound:
-      if let level = data.volume {
+      if let level = volume {
         Image(
-          systemName: data.muted == true || level == 0
+          systemName: muted == true || level == 0
             ? "speaker.slash.fill" : "speaker.wave.\(min(3, 1 + level / 34)).fill")
       } else {
         Image(systemName: "speaker.badge.exclamationmark")
       }
     case .battery:
       HStack(spacing: 4) {
-        if let level = data.battery {
-          Image(systemName: Widget.batterySymbol(level: level, isCharging: data.isCharging))
+        if let level = battery {
+          Image(systemName: Widget.batterySymbol(level: level, isCharging: isCharging))
           Text("\(level)%").font(.system(size: 14, weight: .semibold, design: .rounded))
         } else {
           Text("—")
         }
       }
     case .clock:
-      TimelineView(.periodic(from: .now, by: 1)) { tick in
+      TimelineView(.everyMinute) { tick in
         Text(Month.clock(tick.date))
         .lineLimit(1).minimumScaleFactor(0.8)
         .font(.system(size: 16, weight: .semibold, design: .rounded)).monospacedDigit()
       }
     }
+  }
+}
+
+private struct SlotTint: ViewModifier {
+  @Environment(\.barColors) private var palette
+  let item: Widget
+  @ObservedObject var drawer: Drawer
+
+  func body(content: Content) -> some View {
+    content.foregroundStyle(drawer.state.item == .widget(item) ? palette.accent : palette.foreground)
   }
 }

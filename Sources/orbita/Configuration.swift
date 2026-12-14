@@ -33,6 +33,7 @@ struct OrbitaConfig {
   private(set) var reduceMotion = false
   private var configuredAutoHide: Bool?
   private(set) var devinEnabled = true
+  private(set) var bluetoothEnabled = true
   private(set) var appearance: BarAppearance?
   private(set) var colors = ColorOverrides()
   private(set) var lightColors = ColorOverrides()
@@ -87,6 +88,7 @@ struct OrbitaConfig {
         case ("", "reduce_motion"): reduceMotion = value
         case ("", "auto_hide"): configuredAutoHide = value
         case ("widgets", "devin"): devinEnabled = value
+        case ("widgets", "bluetooth"): bluetoothEnabled = value
         default: break
         }
         continue

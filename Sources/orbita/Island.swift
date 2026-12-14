@@ -28,6 +28,7 @@ struct HoverSurface: NSViewRepresentable {
 
 struct Touch: ButtonStyle {
   @Environment(\.barColors) private var palette
+  var hover: ((Bool) -> Void)?
   @State private var over = false
   @Environment(\.accessibilityReduceMotion) var systemReduce
   private var reduce: Bool { systemReduce || noMotion }
@@ -40,7 +41,7 @@ struct Touch: ButtonStyle {
       .scaleEffect(configuration.isPressed && !reduce ? 0.92 : 1)
       .animation(reduce ? nil : .easeOut(duration: 0.10), value: over)
       .animation(reduce ? nil : .easeOut(duration: 0.08), value: configuration.isPressed)
-      .contentShape(Rectangle()).background(HoverSurface { over = $0 })
+      .contentShape(Rectangle()).background(HoverSurface { over = $0; hover?($0) })
   }
 }
 
@@ -103,32 +104,27 @@ struct Rail: View {
       .onDisappear { clock.stop() }
   }
 
-  // An empty workspace can enter directly under the highlight. Keep the
-  // remaining glyphs anchored to the notch while the panel changes width.
-  private func row<Content: View>(
-    @ViewBuilder content: @escaping (String) -> Content
-  ) -> some View {
-    ZStack(alignment: .trailing) {
-      ForEach(map.slots) { slot in
-        content(slot.id)
-          .transition(.scale(scale: 0.5).combined(with: .opacity))
-          .offset(x: -slot.offset)
+  private func rail(_ frame: Glide.Frame) -> some View {
+    // Follow focus immediately, while the underline carries the glide's stretch.
+    let width = 14 + (frame.width - Glide.Frame(center: 0).width)
+    return ZStack(alignment: .trailing) {
+      if map.names.isEmpty {
+        Image(systemName: "rectangle.slash").frame(width: MapState.slotWidth)
+      } else {
+        Capsule().fill(palette.accent).frame(width: width, height: 3)
+          .offset(x: width / 2 - frame.center, y: 13)
+          .allowsHitTesting(false).accessibilityHidden(true)
       }
+      row
     }
-    .animation(reduce ? nil : .easeInOut(duration: Glide.duration), value: map.names)
-    .frame(width: map.railWidth, alignment: .trailing)
   }
 
-  private func rail(_ frame: Glide.Frame) -> some View {
-    let width = frame.width
-    let position = frame.center
-    let tile = RoundedRectangle(cornerRadius: 8, style: .continuous)
-      .opacity(map.names.isEmpty ? 0 : 1).frame(width: width, height: 28).offset(
-        x: -position + width / 2)
-    return ZStack(alignment: .trailing) {
-      if map.names.isEmpty { Image(systemName: "rectangle.slash").frame(width: MapState.slotWidth) }
-      tile.foregroundStyle(palette.accent)
-      row { name in
+  // Keep the remaining glyphs anchored to the notch when an empty workspace enters.
+  private var row: some View {
+    ZStack(alignment: .trailing) {
+      ForEach(map.slots) { slot in
+        let name = slot.id
+        let focused = name == map.focus
         Button {
           if NSEvent.modifierFlags.contains(.option) {
             drawer.togglePin(.workspace(name))
@@ -138,13 +134,16 @@ struct Rail: View {
           }
         } label: {
           Glyph(name: name)
+            .foregroundStyle(focused ? palette.accent : palette.foreground.opacity(0.87))
         }.accessibilityLabel(name)
-          .background(HoverSurface { if map.online { drawer.hover(.workspace(name), $0) } })
-      }.foregroundStyle(palette.foreground.opacity(0.87)).buttonStyle(Touch())
-      row { Glyph(name: $0) }
-        .foregroundStyle(palette.onAccent).compositingGroup().mask(alignment: .trailing) { tile }
-        .allowsHitTesting(false).accessibilityHidden(true)
+          .accessibilityAddTraits(focused ? .isSelected : [])
+          .buttonStyle(Touch { if map.online { drawer.hover(.workspace(name), $0) } })
+          .transition(.scale(scale: 0.5).combined(with: .opacity))
+          .offset(x: -slot.offset)
+      }
     }
+      .animation(reduce ? nil : .easeInOut(duration: Glide.duration), value: map.names)
+      .frame(width: map.railWidth, alignment: .trailing)
   }
 }
 
@@ -158,6 +157,7 @@ struct Island: View {
   let metrics: Metrics
   let music: Music
   let devin: Devin
+  @StateObject private var bluetooth = Bluetooth()
   static func width(rail: CGFloat, gap: CGFloat) -> CGFloat {
     rail + gap + Widget.total + 26
   }
@@ -167,16 +167,12 @@ struct Island: View {
   var body: some View {
     let state = drawer.state
     let duration = state.item == .widget(.music) ? 0.14 : 0.235
+    // Finish dismissal before Drawer shrinks the panel at 250 ms.
+    let transition: Animation = state == .compact
+      ? .easeOut(duration: 0.18) : .spring(duration: duration, bounce: 0)
     VStack(spacing: 0) {
-      HStack(spacing: 0) {
-        Rail(map: map, drawer: drawer, select: spaces.select)
-          .opacity(map.online ? 1 : 0.45)
-          .disabled(!map.online)
-
-        Color.clear.frame(width: gap)
-        Widgets(data: samples, drawer: drawer, devin: devin)
-      }.padding(.horizontal, 13).frame(maxWidth: .infinity, alignment: .trailing).frame(
-        height: height)
+      IslandBar(height: height, gap: gap, map: map, spaces: spaces, drawer: drawer,
+        samples: samples, devin: devin, music: music)
       ZStack {
         if let item = state.item {
           detail(item, pinned: state.pinned)
@@ -193,21 +189,48 @@ struct Island: View {
           .frame(width: Self.width(rail: map.railWidth, gap: gap))
           .animation(reduce ? nil : .easeInOut(duration: Glide.duration), value: map.railWidth)
       }
-      .animation(reduce ? nil : .spring(duration: duration, bounce: 0), value: state)
+      .animation(reduce ? nil : transition, value: state)
       .background(HoverSurface { drawer.island($0) })
       .onChange(of: map) { drawer.reconcile(map) }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
   }
   @ViewBuilder func detail(_ item: Surface, pinned: Bool) -> some View {
     switch item {
-    case .widget(.clock): ClockMenu(pinned: pinned)
+    case .widget(.clock):
+      ClockMenu(pinned: pinned, session: drawer.clock)
     case .workspace(let name):
       SpaceContext(name: name, pinned: pinned, dismiss: drawer.dismiss)
+    case .widget(.bluetooth):
+      BluetoothMenu(bluetooth: bluetooth, pinned: pinned, dismiss: drawer.dismiss)
     case .widget(.sound): SoundMenu(data: samples, pinned: pinned)
     case .widget(.devin): DevinMenu(devin: devin, pinned: pinned, dismiss: drawer.dismiss)
     case .widget(.music): MusicMenu(music: music, pinned: pinned)
     case .widget(let widget):
       MetricsMenu(item: widget, data: samples, metrics: metrics, pinned: pinned)
     }
+  }
+}
+
+// Drawer changes should not rebuild the workspace rail and its tracking areas.
+private struct IslandBar: View {
+  let height: CGFloat
+  let gap: CGFloat
+  let map: MapState
+  let spaces: Spaces
+  let drawer: Drawer
+  let samples: Samples
+  let devin: Devin
+  let music: Music
+
+  var body: some View {
+    HStack(spacing: 0) {
+      Rail(map: map, drawer: drawer, select: spaces.select)
+        .opacity(map.online ? 1 : 0.45)
+        .disabled(!map.online)
+
+      Color.clear.frame(width: gap)
+      Widgets(data: samples, drawer: drawer, devin: devin, music: music)
+    }.padding(.horizontal, 13).frame(maxWidth: .infinity, alignment: .trailing).frame(
+      height: height)
   }
 }

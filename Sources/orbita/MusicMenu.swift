@@ -1,5 +1,57 @@
 import SwiftUI
 
+// Observe playback here, not on the whole rail.
+struct MusicSlot: View {
+  @ObservedObject var music: Music
+
+  let drawer: Drawer
+
+  var body: some View {
+    let snapshot = music.display
+    Button {
+      drawer.click(.widget(.music))
+    } label: {
+      icon(snapshot).frame(width: Widget.music.width, height: 30)
+    }.accessibilityLabel(Widget.music.title)
+      .accessibilityValue(value(snapshot.state))
+  }
+
+  private func value(_ state: MusicState) -> String {
+    switch state {
+    case .track(let track): track.title + ", " + track.status
+    case .idle: tr("Nothing playing", "Nada tocando")
+    case .unavailable: tr("Playback unavailable", "Reprodução indisponível")
+    }
+  }
+
+  @ViewBuilder private func icon(_ snapshot: MusicSnapshot) -> some View {
+    if case .track(let track) = snapshot.state, let image = snapshot.artwork?.image {
+      Image(decorative: image, scale: 1).resizable().scaledToFill()
+        .frame(width: 22, height: 22).clipShape(RoundedRectangle(cornerRadius: 4))
+        .overlay(alignment: .bottomTrailing) {
+          if let playing = track.isPlaying {
+            Image(systemName: playing ? "play.fill" : "pause.fill")
+              .font(.system(size: 7, weight: .bold)).foregroundStyle(.white)
+              .frame(width: 12, height: 12).background(.black, in: Circle())
+              .offset(x: 3, y: 2)
+          }
+        }
+    } else {
+      Image(systemName: "music.note")
+    }
+  }
+}
+
+private extension MusicTrack {
+  var status: String {
+    switch isPlaying {
+    case true?: tr("Now playing", "Tocando agora")
+    case false?: tr("Paused", "Em pausa")
+    case nil: tr("Music", "Música")
+    }
+  }
+}
+
 struct MusicMenu: View {
   @Environment(\.barColors) private var palette
   @ObservedObject var music: Music
@@ -10,10 +62,10 @@ struct MusicMenu: View {
       if pinned, let youtube = music.youtube {
         youtubePlayer(youtube).frame(maxWidth: 752)
       } else {
-        standard.padding(.horizontal, 20).frame(width: 530)
+        standard.padding(.horizontal, 10).frame(maxWidth: 560)
       }
     }.font(.system(size: 14, weight: .medium)).lineLimit(1)
-      .foregroundStyle(palette.foreground)
+      .foregroundStyle(palette.foreground).buttonStyle(Touch())
       .frame(height: pinned ? 174 : 44)
   }
 
@@ -27,7 +79,7 @@ struct MusicMenu: View {
       } else {
         HStack(spacing: 12) {
           Image(systemName: symbol(track)).foregroundStyle(palette.accent)
-            .accessibilityLabel(status(track))
+            .accessibilityLabel(track.status)
           Text(track.title).fontWeight(.semibold)
           Spacer(minLength: 0)
           if let artist = track.artist {
@@ -47,14 +99,6 @@ struct MusicMenu: View {
     }
   }
 
-  private func status(_ track: MusicTrack) -> String {
-    switch track.isPlaying {
-    case true?: tr("Now playing", "Tocando agora")
-    case false?: tr("Paused", "Em pausa")
-    case nil: tr("Music", "Música")
-    }
-  }
-
   private func message(_ text: String) -> some View {
     HStack(spacing: 10) {
       Image(systemName: "music.note").foregroundStyle(palette.accent)
@@ -63,41 +107,74 @@ struct MusicMenu: View {
     }
   }
 
+  private func sleeve(_ art: CoverArt?, width: CGFloat) -> some View {
+    let side = width / 1.5
+    let tint = art?.tint.map { Color(cgColor: $0) } ?? palette.accent
+    return cover(art?.image, width: side, height: side)
+      .frame(width: width, alignment: .leading)
+      .background {
+        RadialGradient(colors: [tint.opacity(0.36), .clear], center: .center,
+          startRadius: 0, endRadius: side * 1.1)
+          .frame(width: side * 2.2, height: 174)
+        Canvas { context, size in
+          let r = side * 0.47
+          let center = CGPoint(x: size.width / 2, y: size.height / 2)
+          func ring(_ radius: CGFloat) -> Path {
+            Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius,
+              width: 2 * radius, height: 2 * radius))
+          }
+          let disc = ring(r)
+          context.fill(disc, with: .color(Color(white: 0.045)))
+          context.stroke(disc, with: .color(.white.opacity(0.32)), lineWidth: 1)
+          var sheen = Path()
+          for angle in [-52.0, 42.0] {
+            sheen.move(to: center)
+            sheen.addArc(center: center, radius: r, startAngle: .degrees(angle - 14),
+              endAngle: .degrees(angle + 14), clockwise: false)
+          }
+          context.fill(sheen, with: .color(.white.opacity(0.12)))
+          var grooves = Path()
+          for i in 1...8 { grooves.addPath(ring(r * (1 - CGFloat(i) * 0.07))) }
+          context.stroke(grooves, with: .color(.white.opacity(0.13)), lineWidth: 0.5)
+          context.fill(ring(r * 0.37), with: .color(tint))
+          context.fill(ring(2), with: .color(.black))
+        }.frame(width: side, height: side).offset(x: side * 0.27)
+      }
+      .allowsHitTesting(false).accessibilityHidden(true)
+  }
+
   private func cover(_ image: CGImage?, width: CGFloat, height: CGFloat) -> some View {
-    let shape = RoundedRectangle(cornerRadius: min(12, height / 6), style: .continuous)
+    let shape = RoundedRectangle(cornerRadius: min(6, height / 6), style: .continuous)
     return Group {
       if let image {
         Image(decorative: image, scale: 1).resizable().scaledToFill()
       } else {
-        Image(systemName: "music.note").font(.system(size: height * 0.35)).foregroundStyle(
-          palette.accent)
+        ZStack {
+          palette.background
+          palette.accent.opacity(0.14)
+          Image(systemName: "music.note").font(.system(size: height * 0.35))
+            .foregroundStyle(palette.accent)
+        }
       }
-    }.frame(width: width, height: height)
-      .background(palette.accent.opacity(0.14)).clipShape(shape)
-      .overlay(shape.strokeBorder(palette.overlay.opacity(0.1)))
+    }.frame(width: width, height: height).clipShape(shape)
       .accessibilityHidden(true)
   }
 
   private func player(_ track: MusicTrack) -> some View {
     HStack(spacing: 20) {
-      cover(music.display.artwork, width: 128, height: 128)
+      sleeve(music.display.artwork, width: 192)
       VStack(alignment: .leading, spacing: 5) {
         HStack {
-          if music.changingTrack {
-            Label(tr("Changing tracks…", "Trocando faixa…"), systemImage: "ellipsis")
-              .foregroundStyle(palette.accent)
-          } else if music.commandFailed {
-            Text(tr("Command failed", "Falha no comando")).foregroundStyle(palette.warning)
-          } else {
-            Label(status(track), systemImage: symbol(track)).foregroundStyle(palette.accent)
-          }
+          Text(music.changingTrack ? tr("Changing tracks…", "Trocando faixa…")
+            : music.commandFailed ? tr("Command failed", "Falha no comando") : track.status)
+            .foregroundStyle(music.commandFailed && !music.changingTrack ? palette.warning : palette.accent)
           if music.youtubeAvailable {
             Spacer(minLength: 0)
-            pinButton(compact: false)
+            pinButton(compact: true)
           }
         }
-        Text(track.title).font(.system(size: 21, weight: .semibold, design: .rounded))
-          .minimumScaleFactor(0.8).layoutPriority(1)
+        Text(track.title).font(.system(size: 18, weight: .semibold, design: .rounded))
+          .help(track.title)
         Text([track.artist, track.album].compactMap { $0 }.joined(separator: " · "))
           .foregroundStyle(palette.foreground.opacity(0.75))
         if let timeline = music.display.timeline {
@@ -115,35 +192,29 @@ struct MusicMenu: View {
           transport(track.isPlaying)
         }
       }.frame(maxWidth: .infinity, alignment: .leading)
-    }.frame(height: 128)
+    }.frame(height: 142)
   }
 
   private func transport(_ playing: Bool?) -> some View {
-    Group {
+    let toggle: (icon: String, label: String) = switch playing {
+    case true?: ("pause.fill", tr("Pause", "Pausar"))
+    case false?: ("play.fill", tr("Play", "Reproduzir"))
+    case nil: ("playpause.fill", tr("Play or pause", "Reproduzir ou pausar"))
+    }
+    return Group {
       control(.previous, "backward.fill", tr("Previous track", "Faixa anterior"))
-      switch playing {
-      case true?: control(.togglePlayPause, "pause.fill", tr("Pause", "Pausar"), primary: true)
-      case false?:
-        control(.togglePlayPause, "play.fill", tr("Play", "Reproduzir"), primary: true)
-      case nil:
-        control(
-          .togglePlayPause, "playpause.fill", tr("Play or pause", "Reproduzir ou pausar"),
-          primary: true)
-      }
+      control(.togglePlayPause, toggle.icon, toggle.label, primary: true)
       control(.next, "forward.fill", tr("Next track", "Próxima faixa"))
-    }.buttonStyle(Touch()).disabled(music.sending || music.changingTrack)
+    }.disabled(music.sending || music.changingTrack)
   }
 
   private func progress(_ fraction: Double) -> some View {
-    GeometryReader { frame in
-      Capsule().fill(palette.foreground.opacity(0.18))
-        .overlay(alignment: .leading) {
-          Capsule().fill(palette.accent).frame(width: frame.size.width * fraction)
-        }
-    }.frame(height: 3).frame(maxHeight: .infinity)
+    Capsule().fill(palette.foreground.opacity(0.18))
+      .overlay { Capsule().fill(palette.accent).scaleEffect(x: fraction, anchor: .leading) }
+      .frame(height: 3).frame(maxHeight: .infinity)
       .accessibilityElement()
       .accessibilityLabel(tr("Playback progress", "Progresso da reprodução"))
-      .accessibilityValue(Text(fraction, format: .percent.precision(.fractionLength(0))))
+      .accessibilityValue("\(Int((fraction * 100).rounded()))%")
   }
 
   private func control(
@@ -166,14 +237,16 @@ extension MusicMenu {
   fileprivate func youtubePlayer(_ youtube: YouTubeSnapshot) -> some View {
     GeometryReader { frame in
       let width = frame.size.width
-      let gap: CGFloat = width < 640 ? 12 : 18
-      let queueWidth = width * 0.37
-      // Keep the transport and pin visible as the workspace rail shrinks.
-      let controlsWidth: CGFloat = 210
-      let artWidth = min(176, width - queueWidth - 3 * gap - controlsWidth - 1)
+      let gap: CGFloat = width < 640 ? 10 : 18
+      // A queue can arrive or disappear mid-track. Only the metadata may expand:
+      // keep every action (including the seek range) at the same coordinates.
+      let queueWidth = width * 0.32
+      let playerWidth = width - queueWidth - 2 * gap - 1
+      let artWidth = min(192, playerWidth - gap - 212)
+      let controls = playerWidth - (artWidth >= 78 ? artWidth + gap : 0)
       HStack(spacing: gap) {
-        if artWidth >= 88 {
-          cover(youtube.current.artwork, width: artWidth, height: artWidth * 9 / 16)
+        if artWidth >= 78 {
+          sleeve(youtube.current.artwork, width: artWidth)
         }
         VStack(alignment: .leading, spacing: 4) {
           HStack(spacing: 5) {
@@ -184,15 +257,15 @@ extension MusicMenu {
               .foregroundStyle(palette.accent)
             Spacer(minLength: 0)
             pinButton(compact: true)
-          }
-          Text(youtube.current.title).font(.system(size: 21, weight: .semibold, design: .rounded))
-            .minimumScaleFactor(0.8).help(youtube.current.title)
-          if let artist = youtube.current.artist {
-            Text(artist).foregroundStyle(palette.foreground.opacity(0.75))
-          }
+          }.frame(width: controls)
+          Text(youtube.current.title).font(.system(size: 18, weight: .semibold, design: .rounded))
+            .frame(height: 25).help(youtube.current.title)
+          // Reserve the artist line even when metadata arrives after the queue.
+          Text(youtube.current.artist ?? "").foregroundStyle(palette.foreground.opacity(0.75))
+            .frame(height: 20)
           if let timeline = youtube.timeline {
             SeekBar(timeline: timeline) { music.sendYouTube("seek", value: $0) }
-              .id(youtube.token)
+              .frame(width: controls).id(youtube.token)
           } else {
             Spacer(minLength: 0)
           }
@@ -200,10 +273,12 @@ extension MusicMenu {
             transport(youtube.playing)
             Spacer(minLength: 0)
             likeButton(youtube.liked)
-          }.padding(.horizontal, -6)
+          }.padding(.horizontal, -6).frame(width: controls)
         }.frame(maxWidth: .infinity, alignment: .leading)
-        Divider()
-        queue(youtube.queue).frame(width: queueWidth, alignment: .leading)
+        if !youtube.queue.isEmpty {
+          Divider()
+          queue(youtube.queue).frame(width: queueWidth, alignment: .leading)
+        }
       }
     }.frame(height: 142)
   }
@@ -223,7 +298,7 @@ extension MusicMenu {
       }.font(.system(size: 11, weight: .semibold))
         .foregroundStyle(locked ? palette.accent : palette.foreground.opacity(0.8))
         .padding(.horizontal, 5).frame(height: 23)
-    }.buttonStyle(Touch()).help(label).accessibilityLabel(label)
+    }.help(label).accessibilityLabel(label)
       .accessibilityAddTraits(locked ? .isSelected : [])
   }
 
@@ -238,7 +313,7 @@ extension MusicMenu {
       Image(systemName: liked == true ? "hand.thumbsup.fill" : "hand.thumbsup")
         .foregroundStyle(liked == true ? palette.accent : palette.foreground)
         .font(.system(size: 17)).frame(width: 40, height: 40)
-    }.buttonStyle(Touch()).disabled(liked == nil).opacity(liked == nil ? 0.4 : 1)
+    }.disabled(liked == nil).opacity(liked == nil ? 0.4 : 1)
       .help(label).accessibilityLabel(label).accessibilityAddTraits(
         liked == true ? .isSelected : [])
   }
@@ -247,16 +322,13 @@ extension MusicMenu {
     VStack(alignment: .leading, spacing: 2) {
       Text(tr("Up next", "A seguir")).font(.system(size: 12, weight: .semibold))
         .foregroundStyle(palette.accent).frame(height: 20)
-      if tracks.isEmpty {
-        Text(tr("Queue is empty", "Fila vazia")).foregroundStyle(.secondary)
-      }
       ForEach(tracks.prefix(3).indices, id: \.self) { index in
         let track = tracks[index]
         Button {
           music.sendYouTube("select", value: Double(index))
         } label: {
           HStack(spacing: 10) {
-            cover(track.artwork, width: 55, height: 31)
+            cover(track.artwork?.image, width: 40, height: 31)
             VStack(alignment: .leading, spacing: 1) {
               Text(track.title).font(.system(size: 13, weight: .semibold))
               if let artist = track.artist {
@@ -266,7 +338,7 @@ extension MusicMenu {
             }
             Spacer(minLength: 0)
           }.frame(height: 38).padding(.horizontal, 4)
-        }.padding(.horizontal, -4).buttonStyle(Touch())
+        }.padding(.horizontal, -4)
           .help(tr("Play ", "Reproduzir ") + track.title)
       }
       Spacer(minLength: 0)

@@ -21,9 +21,49 @@ enum MusicAction: String, Sendable {
   case next = "next-track"
 }
 
+// Sample once on the thumbnail decoder's queue, not when rendering a snapshot.
+struct CoverArt: Sendable {
+  let image: CGImage?
+  let tint: CGColor?
+
+  init(_ image: CGImage) {
+    tint = Self.sample(image)
+    // Cache even transparent thumbnails, but show the note instead of a blank sleeve.
+    self.image = tint == nil ? nil : image
+  }
+
+  private static func sample(_ image: CGImage) -> CGColor? {
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+    let side = 8
+    var pixels = [UInt8](repeating: 0, count: side * side * 4)
+    pixels.withUnsafeMutableBytes { buffer in
+      let context = CGContext(
+        data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8,
+        bytesPerRow: side * 4, space: space,
+        bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue)
+      context?.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+    }
+
+    // Favor colorful regions over neutral borders. Premultiplied RGB already
+    // accounts for opacity; mix in a little gray to soften extreme colors.
+    var red = 0, green = 0, blue = 0, alpha = 0
+    for i in stride(from: 0, to: pixels.count, by: 4) {
+      let r = Int(pixels[i]), g = Int(pixels[i + 1]), b = Int(pixels[i + 2])
+      let weight = 64 + max(r, g, b) - min(r, g, b)
+      red += r * weight
+      green += g * weight
+      blue += b * weight
+      alpha += Int(pixels[i + 3]) * weight
+    }
+    guard alpha > 0 else { return nil }
+    func soft(_ value: Int) -> CGFloat { 0.125 + 0.75 * CGFloat(value) / CGFloat(alpha) }
+    return CGColor(colorSpace: space, components: [soft(red), soft(green), soft(blue), 1])
+  }
+}
+
 struct MusicSnapshot: Sendable {
   var state = MusicState.idle
-  var artwork: CGImage?
+  var artwork: CoverArt?
   var timeline: PlaybackTimeline?
 }
 
@@ -45,7 +85,9 @@ struct MusicFeed {
   private var line = Data()
   private var skipping = false
   private var fields: [String: Any] = [:]
-  private var cover: CGImage?
+  private var recordingArtist: String?
+  private var recordingAlbum: String?
+  private var cover: CoverArt?
   private static let keys = [
     "title", "artist", "album", "playing", "playbackRate",
     "elapsedTimeMicros", "timestampEpochMicros", "durationMicros",
@@ -86,6 +128,8 @@ struct MusicFeed {
 
   private mutating func reset() {
     fields.removeAll()
+    recordingArtist = nil
+    recordingAlbum = nil
     cover = nil
   }
 
@@ -98,21 +142,38 @@ struct MusicFeed {
     if diff && payload["artworkData"] == nil && !Self.keys.contains(where: { payload[$0] != nil }) {
       return nil
     }
-    for key in Self.keys {
-      if let value = payload[key] { fields[key] = value is NSNull ? nil : value }
-    }
-    if let artwork = payload["artworkData"] { cover = Self.thumbnail(artwork) }
     func text(_ key: String) -> String? {
       guard let value = (fields[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
         !value.isEmpty
       else { return nil }
       return value
     }
-    guard let title = text("title") else { return MusicSnapshot() }
+    let previousTitle = text("title")
+    for key in Self.keys {
+      if let value = payload[key] { fields[key] = value is NSNull ? nil : value }
+    }
+    let title = text("title"), artist = text("artist"), album = text("album")
+    // Omitted fields carry over for display, but only metadata confirmed for
+    // this recording can invalidate its artwork on a later diff.
+    // A title-only change could be the start of a different album. Only
+    // reuse a shared cover when the new track confirms both fields.
+    let sameAlbum = payload["album"] != nil && album != nil && album == recordingAlbum
+      && payload["artist"] != nil && artist != nil && artist == recordingArtist
+    if (title != previousTitle && (title == nil || !sameAlbum))
+      || (recordingArtist != nil && artist != recordingArtist)
+      || (recordingAlbum != nil && album != recordingAlbum)
+    {
+      recordingArtist = nil
+      recordingAlbum = nil
+      cover = nil
+    }
+    guard let title else { return MusicSnapshot() }
+    if payload["artist"] != nil { recordingArtist = artist }
+    if payload["album"] != nil { recordingAlbum = album }
+    if let artwork = payload["artworkData"] { cover = Self.thumbnail(artwork) }
     let rate = fields["playbackRate"] as? Double
     let playing = fields["playing"] as? Bool ?? rate.map { $0 > 0 }
-    let track = MusicTrack(
-      title: title, artist: text("artist"), album: text("album"), isPlaying: playing)
+    let track = MusicTrack(title: title, artist: artist, album: album, isPlaying: playing)
     var snapshot = MusicSnapshot(state: .track(track), artwork: cover)
     if let duration = fields["durationMicros"] as? Double, duration > 0,
       let elapsed = fields["elapsedTimeMicros"] as? Double,
@@ -126,7 +187,7 @@ struct MusicFeed {
     return snapshot
   }
 
-  private static func thumbnail(_ value: Any) -> CGImage? {
+  private static func thumbnail(_ value: Any) -> CoverArt? {
     guard let encoded = value as? String, let data = Data(base64Encoded: encoded),
       let source = CGImageSourceCreateWithData(data as CFData, nil)
     else { return nil }
@@ -137,7 +198,7 @@ struct MusicFeed {
         kCGImageSourceCreateThumbnailWithTransform: true,
         kCGImageSourceThumbnailMaxPixelSize: 256,
         kCGImageSourceShouldCacheImmediately: true,
-      ] as CFDictionary)
+      ] as CFDictionary).map(CoverArt.init)
   }
 }
 
@@ -171,7 +232,7 @@ struct MusicFeed {
 
   @Published private var browser: YouTubeSnapshot?
   @Published private(set) var youtubePinned = true
-  private var thumbnails: [URL: CGImage] = [:]
+  private var thumbnails: [URL: CoverArt] = [:]
   private var downloads: [URL: Task<Void, Never>] = [:]
   private lazy var bridge = BrowserBridge(.youtubeMusic) { [weak self] in self?.receiveYouTube($0) }
   var youtubeAvailable: Bool { browser != nil }
@@ -200,11 +261,11 @@ struct MusicFeed {
     browser = next
     for url in urls where thumbnails[url] == nil && downloads[url] == nil {
       downloads[url] = Task { [weak self] in
-        let image = await YouTubeArtwork.load(url)
+        let cover = await YouTubeArtwork.load(url)
         guard !Task.isCancelled, let self else { return }
         downloads[url] = nil
-        if let image {
-          thumbnails[url] = image
+        if let cover {
+          thumbnails[url] = cover
           browser?.apply(thumbnails)
         }
       }
