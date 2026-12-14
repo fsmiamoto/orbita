@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+# Homebrew links this launcher into bin and the installed app back into the cask.
+root=$(dirname "$(/bin/realpath "$0")")/..
+app="$root/Orbita.app"
+case "${1:-}" in
+  --version) exec /usr/bin/plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist" ;;
+  --install-browser) exec "$root/scripts/install-browser" ;;
+  *) exec /usr/bin/open -g "$app" --args "$@" ;;
+esac

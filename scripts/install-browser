@@ -1,0 +1,39 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+support="$HOME/Library/Application Support"
+# Brave and Chrome use the same per-user native host directory on macOS.
+hosts="$support/Google/Chrome/NativeMessagingHosts"
+app="$support/orbita"
+extension="$app/Browser"
+# Keep the path Brave already has registered on earlier installations.
+if [ -f "$app/YouTubeMusic/manifest.json" ]; then
+  extension="$app/YouTubeMusic"
+fi
+mkdir -p "$hosts" "$extension"
+for asset in bots.js player.js worker.js manifest.json; do
+  install -m 644 "Browser/Orbita/$asset" "$extension/$asset"
+done
+
+install_host() {
+  name="app.orbita.$1"
+  host="$app/$2-host"
+  install -m 755 scripts/browser-host "$host"
+  file=$(mktemp "$hosts/$name.XXXXXX")
+  trap 'rm -f "$file"' EXIT
+  cat > "$file" <<EOF2
+{
+  "name": "$name",
+  "description": "Orbita $2",
+  "type": "stdio",
+  "allowed_origins": ["chrome-extension://hkgeehkmgdopojdbnocfcpjgbdoicmia/"]
+}
+EOF2
+  /usr/bin/plutil -insert path -string "$host" "$file"
+  /usr/bin/plutil -convert json "$file"
+  mv "$file" "$hosts/$name.json"
+  trap - EXIT
+}
+install_host youtube_music youtube-music
+install_host devin devin
+printf 'Restart orbita. In brave://extensions or chrome://extensions reload Orbita, or enable Developer mode and Load unpacked from:\n%s\nReload Devin Home and YouTube Music.\n' "$extension"

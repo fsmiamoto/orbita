@@ -1,15 +1,27 @@
 import Foundation
 import Network
 
-// Chrome runs scripts/youtube-music-host, which relays Native Messaging frames
-// unchanged through a socket in the user's private macOS temporary directory.
-@MainActor final class YouTubeBridge {
-  nonisolated static var installed: Bool {
+enum BrowserFeed: Sendable {
+  case youtubeMusic, devin
+
+  var installed: Bool {
     let hosts = "Library/Application Support/Google/Chrome/NativeMessagingHosts"
+    let manifest =
+      switch self {
+      case .youtubeMusic: "app.orbita.youtube_music.json"
+      case .devin: "app.orbita.devin.json"
+      }
     return FileManager.default.fileExists(
-      atPath: NSHomeDirectory() + "/\(hosts)/app.orbita.youtube_music.json")
+      atPath: NSHomeDirectory() + "/\(hosts)/\(manifest)")
   }
 
+  var socket: String {
+    NSTemporaryDirectory() + (self == .devin ? "orbita-devin.sock" : "orbita-ytm.sock")
+  }
+}
+
+// Each browser host relays Native Messaging frames to its own private Unix socket.
+@MainActor final class BrowserBridge {
   private var listener: NWListener?
   private var connection: NWConnection?
   private var lock: FileHandle?
@@ -17,13 +29,13 @@ import Network
   private let receive: (Data?) -> Void
 
   init(
-    path: String = NSTemporaryDirectory() + "orbita-ytm.sock", receive: @escaping (Data?) -> Void
+    _ feed: BrowserFeed, receive: @escaping (Data?) -> Void
   ) {
-    self.path = path
+    self.path = feed.socket
     self.receive = receive
   }
 
-  func start() {
+  func start(greeting: Data? = nil) {
     guard listener == nil else { return }
     let parameters = NWParameters.tcp
     parameters.requiredLocalEndpoint = .unix(path: path)
@@ -43,6 +55,7 @@ import Network
         if let old = self.connection { self.disconnect(old) }
         self.connection = client
         client.start(queue: .main)
+        if let greeting { self.send(greeting) }
         self.read(client)
       }
     }

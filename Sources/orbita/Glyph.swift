@@ -28,6 +28,6 @@ struct Glyph: View {
       case .initial(let letter):
         Text(letter).font(.system(size: 14, weight: .semibold, design: .rounded))
       }
-    }.frame(width: 33, height: 28)
+    }.frame(width: MapState.slotWidth, height: 28)
   }
 }

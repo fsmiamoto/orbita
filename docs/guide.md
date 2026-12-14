@@ -2,9 +2,36 @@
 
 ## Running orbita
 
-Install with `brew install fsmiamoto/tap/orbita`. Homebrew builds the macOS app from source. Run `orbita` to launch it at the notch, or `orbita --preview` to try it 54 pt below the top edge. You can close the terminal.
+### Applications and Spotlight
 
-Right-click the bar and choose **Quit orbita** before changing launch options or upgrading with `brew upgrade fsmiamoto/tap/orbita`. The app leaves SketchyBar alone. If you previously used `./live`, quit that session first and hide SketchyBar separately if needed.
+On Apple silicon with macOS 15 or later, the Homebrew cask installs `Orbita.app` in Applications. Run these commands for a new install. The trust command applies only to this cask.
+
+```sh
+brew trust --cask fsmiamoto/tap/orbita
+brew install --cask fsmiamoto/tap/orbita
+```
+
+Open **Orbita** from Spotlight or Finder. It runs at the notch without a Dock icon. The download is ad hoc signed and has no Apple notarization. If your Mac requires a notarized download, use the source build below where permitted.
+
+Right-click the bar and choose **Quit orbita** before changing launch options or upgrading. Run `brew upgrade --cask fsmiamoto/tap/orbita`, then reopen the app. The command `orbita` launches the same app. Use `orbita --preview` to try it 54 pt below the top edge.
+
+### Switching from the Homebrew formula
+
+Quit orbita and unlink the old command before installing the cask. Your configuration and installed browser extension stay in place.
+
+```sh
+brew update
+brew unlink --formula fsmiamoto/tap/orbita
+brew trust --cask fsmiamoto/tap/orbita
+brew install --cask --adopt fsmiamoto/tap/orbita
+orbita --version
+```
+
+The `--adopt` option lets Homebrew manage a matching copy already in Applications. If the versions differ, move the older copy out of Applications before installing. Check `~/Applications` as well if Spotlight still shows an older build. Once the cask works, you can remove the unlinked formula with `brew uninstall --formula fsmiamoto/tap/orbita`.
+
+### Building from source
+
+On Intel or Apple silicon, use `brew install --formula fsmiamoto/tap/orbita` with macOS 15+ and Swift 6 (Xcode or Command Line Tools). Start the bar with `orbita` and update it with `brew upgrade --formula fsmiamoto/tap/orbita`. The app leaves SketchyBar alone. If you previously used `./live`, quit that session first and hide SketchyBar separately if needed.
 
 ## Start with AeroSpace
 
@@ -14,7 +41,7 @@ Run `command -v orbita` and add that path to the existing `after-startup-command
 after-startup-command = ['exec-and-forget /opt/homebrew/bin/orbita']
 ```
 
-To start with Auto-hide enabled, append ` --auto-hide` after the executable path inside the quotes.
+To start with Auto-hide enabled, set `auto_hide = true` in orbita’s configuration.
 
 ## Configuration
 
@@ -23,6 +50,10 @@ Create `~/.config/orbita/config.toml`. Quit and reopen orbita after changes. The
 ```toml
 language = "en-US"
 reduce_motion = false
+auto_hide = false
+
+[widgets]
+devin = true
 
 [colors]
 background = "#10014E"
@@ -39,6 +70,10 @@ Term = "terminal.fill"
 ```
 
 All settings are optional. Put top-level settings before the tables. Use `pt-BR` for Brazilian Portuguese; English (US) is the default and fallback. The clock always uses 24-hour time. macOS Reduce Motion takes precedence.
+
+The bar stays visible by default. An explicit `auto_hide` setting takes priority over the `--auto-hide` launch flag. The right-click toggle only affects the current session.
+
+Set `devin = false` under `[widgets]` to hide the Devin widget and stop the extension from reading bot cards. YouTube Music keeps working. Devin is enabled by default when the browser host is installed.
 
 Workspace icons come from your configuration. Use an SVG file in `[svgs]` or an SF Symbol name in `[symbols]`. If both are set, orbita tries the SVG first. Without a valid icon, it shows the first character of the workspace name in uppercase.
 
@@ -88,7 +123,8 @@ For direct executable launches, `ORBITA_LANGUAGE`, `ORBITA_REDUCE_MOTION` (`1` o
 
 ## Controls
 
-- **Auto-hide** — Right-click the bar and toggle **Auto-hide** for this session, or launch the app with `--auto-hide`. Switching workspaces shows the bar for 1.5 seconds. Move the pointer to the top edge near the center of the screen to bring the bar back. Pinned panels stay visible until dismissed.
+- **macOS menu bar** — Hold the pointer against the top edge for about 0.3 seconds. Orbita steps aside until the pointer leaves the menu bar, even with Auto-hide off.
+- **Auto-hide** — Right-click the bar and toggle **Auto-hide** for this session. When enabled, switching workspaces shows the bar for 1.5 seconds. Move the pointer to the top edge near the center of the screen to bring the bar back. Pinned panels stay visible until dismissed.
 - **Widgets** — Hover to peek, click to pin and click another widget to switch. Click again or outside to dismiss. Esc works only when the panel receives the keypress.
 - **Workspaces** — Hover to preview. Click to switch workspaces and close any open panel. orbita shows occupied workspaces and the focused one in AeroSpace order. A dimmed list means AeroSpace is disconnected.
 - **Windows** — Option-click a workspace to pin its window list without switching workspaces. Click a window title to focus it. Reopen the panel to refresh the list. orbita reads names and titles locally without capturing window contents.
@@ -96,26 +132,60 @@ For direct executable launches, `ORBITA_LANGUAGE`, `ORBITA_REDUCE_MOTION` (`1` o
 - **Music** — Install [media-control](https://github.com/ungive/media-control) with `brew install media-control` and restart orbita. Hover over the music note to see the current track and artist. Click to see album art, follow playback progress when timing is available and control the active macOS media session (previous, play/pause, next). Available controls and artwork depend on the player. Orbita listens for playback changes while running and keeps the current track and a thumbnail in memory. It stores no listening history.
 - **Audio** — Choose a default output or drag the volume slider. Volume changes on release. Some outputs have fixed volume. The input is read-only.
 
-### YouTube Music
+### Browser extension
 
-To try the queue panel with a local build, run these commands from the repository root.
+One optional [Orbita extension](../Browser/Orbita) connects both YouTube Music and Devin. Quit the running copy of orbita. With the Homebrew cask, run these commands after installing or upgrading.
+
+```sh
+orbita --install-browser
+orbita
+```
+
+With the source formula, use the installer in its Homebrew prefix.
+
+```sh
+"$(brew --prefix fsmiamoto/tap/orbita)/libexec/scripts/install-browser"
+orbita
+```
+
+For a source build, run these commands from the repository root.
 
 ```sh
 make app
-./scripts/install-youtube-music
+./scripts/install-browser
 open .build/orbita.app
 ```
 
-Quit any older orbita instance first. In Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and choose [Browser/YouTubeMusic](../Browser/YouTubeMusic). Reload any open YouTube Music tabs and play a song.
+In Brave or Chrome, open `brave://extensions` or `chrome://extensions` and enable **Developer mode**. Click **Load unpacked** and choose the folder printed by the installer. If you already have **Orbita** or **Orbita · YouTube Music**, click **Reload** on that extension instead. The extension keeps the same ID. Reload existing tabs for the two sites.
+
+The extension runs only on `music.youtube.com` and `app.devin.ai`. Each widget gets updates through a separate local [Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) connection. Either site can be used on its own.
+
+### YouTube Music
 
 Click the note to see up to three upcoming songs. Select one to play it, drag the progress bar to seek or click the thumb to toggle a like on your signed-in account. YouTube Music starts pinned so a video in another tab won't take over the controls. Unpin it to follow the macOS media session when `media-control` is available. Closing the music tab restores the standard player.
 
-The extension runs on `music.youtube.com`. It reads the visible player and queue and sends updates to orbita over a local [Native Messaging](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) connection. Orbita fetches thumbnails from Google image hosts and keeps the current queue in memory. YouTube layout changes can affect the controls.
+The extension reads the visible player and queue. Orbita fetches thumbnails from Google image hosts and keeps the current queue in memory. YouTube layout changes can affect the controls.
 
-To remove it, remove the extension in Chrome, delete the following two files and restart orbita.
+### Devin
+
+Open [Devin Home](https://app.devin.ai/) and leave the tab open with **Your Bots** visible. You can switch to other tabs.
+
+The badge counts bots with unread messages in that section. Hover for the first preview, click to pin the list, then click a bot to open it in a new tab in the same browser. An empty list means no unread cards were found. A dim icon means the home page is disconnected. If you use multiple organizations, the most recently focused connected home supplies the list.
+
+The extension reads up to 32 unread cards under the English **Your Bots** heading. The count excludes sessions, pull requests and bots outside that section. It does not determine whether a reply is needed. The page layout, background tab suspension and the freshness of the home page can affect the result.
+
+The extension waits for orbita to confirm that Devin is enabled before reading bot cards. Only bot IDs, names and short previews go to the local app. Orbita keeps them in memory and clears them on disconnect.
+
+### Removing the extension
+
+Remove Orbita from the browser, delete the files below and restart orbita. On macOS, [Brave uses Chrome’s native host directory](https://brave.github.io/bravebot/customize/mcp/brave/).
 
 - `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/app.orbita.youtube_music.json`
+- `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/app.orbita.devin.json`
 - `~/Library/Application Support/orbita/youtube-music-host`
+- `~/Library/Application Support/orbita/devin-host`
+
+The installer also copies the extension to `~/Library/Application Support/orbita/Browser` or reuses the existing `YouTubeMusic` folder there. You can delete that copy after removing the extension.
 
 ## Reading the widgets
 
@@ -132,6 +202,8 @@ A dash or gap means a reading is unavailable. History stays in memory until you 
 - `swift run` previews the bar below the notch. Press **Ctrl-C** to quit.
 - `make check` runs the same checks as CI on macOS with Xcode 26.3 (Swift formatting, tests and app packaging).
 - `make format` applies Swift formatting. `make lint` reports violations without editing files.
+- `node --test Browser/test.cjs` checks the extension with Playwright and its Chromium installed. It uses local fixtures.
 - `make test` runs Swift Testing with Xcode or the standalone Command Line Tools.
 - `make app` builds `.build/orbita.app` with an ad hoc signature. Open it with `open .build/orbita.app`.
+- `make cask` builds and verifies the Apple silicon cask archive under `.build/`. Upload it to the matching release and update the version and SHA-256 in the tap’s `Casks/orbita.rb`. To package an existing release build from the same sources, run `./scripts/package-cask /path/to/orbita.app`.
 - `make install` copies the app to `~/Applications` for a local install without Homebrew.

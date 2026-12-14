@@ -163,3 +163,41 @@ import Testing
   #expect(override.svgs["Linked"] == directory.appendingPathComponent("icon.svg").path)
   #expect(LocalSVG.load(override.svgs).isEmpty)
 }
+
+@Test func devinWidgetConfig() throws {
+  let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+  defer { try? FileManager.default.removeItem(at: directory) }
+  let file = directory.appendingPathComponent("config.toml")
+  #expect(OrbitaConfig(directory: directory).devinEnabled)
+  for (settings, enabled) in [
+    ("[widgets]\ndevin = false # keep music", false),
+    ("[widgets]\ndevin = true", true),
+    ("[widgets]\ndevin = 'false'", true),
+    ("[colors]\ndevin = false", true),
+    ("[widgets]\ndevin = false\n[symbols]\ndevin = 'star'", false),
+  ] {
+    try settings.write(to: file, atomically: true, encoding: .utf8)
+    let config = OrbitaConfig(directory: directory)
+    #expect(config.devinEnabled == enabled)
+  }
+}
+
+@Test func autoHideConfigOverridesStartupFlagOnlyWhenExplicit() throws {
+  let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+  defer { try? FileManager.default.removeItem(at: directory) }
+  let file = directory.appendingPathComponent("config.toml")
+  for (settings, expected, expectedWithFlag) in [
+    ("", false, true),
+    ("auto_hide = false # always visible", false, false),
+    ("auto_hide = true", true, true),
+    ("auto_hide = 'false'", false, true),
+    ("[widgets]\nauto_hide = false", false, true),
+  ] {
+    try settings.write(to: file, atomically: true, encoding: .utf8)
+    let config = OrbitaConfig(directory: directory)
+    #expect(config.autoHide(arguments: []) == expected)
+    #expect(config.autoHide(arguments: ["--auto-hide"]) == expectedWithFlag)
+  }
+}

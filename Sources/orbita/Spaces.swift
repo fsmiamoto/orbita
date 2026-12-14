@@ -41,6 +41,21 @@ struct MapState: Equatable {
   var online = false
   var emptyFocus = false
   var index: Int { names.firstIndex(of: focus) ?? 0 }
+
+  struct Slot: Identifiable {
+    let id: String
+    let offset: Double
+  }
+  static let slotWidth = 33.0
+  var railWidth: Double { Double(max(1, names.count)) * Self.slotWidth }
+  private func offset(_ index: Int) -> Double {
+    railWidth - Double(index + 1) * Self.slotWidth
+  }
+  var target: Double { offset(index) + Self.slotWidth / 2 }
+  var slots: [Slot] {
+    names.enumerated().map { Slot(id: $1, offset: offset($0)) }
+  }
+
   mutating func reconcile(_ occupied: String?, all: () -> String?) {
     online = false
     guard let occupied else { return }

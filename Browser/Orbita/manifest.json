@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Orbita",
+  "description": "Control YouTube Music and preview unread Devin bots in Orbita on macOS.",
+  "version": "1.2.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAohA0Li6MY7Phc/mcaKWYzQmxc80Xcw4v2b+/WSamc9TO+JfIQA9enBr29IlJHk+TawMlnHGcc2kh/kBFyavod3cg89hEszSTqeW41L/uKhxwELRNsbysTD7eMfXF6JeJmm/BSriE07daNplIkS3emr8/dmqk7jnzgOIhjOA+8q4WD43T5jFD7a/twaOR+Z+1qtI7GSLsjc4K5fbIYmHISB5pBtVhlMpioIlKBNq9nHZsc+4DjvC7Bj3zIa80s5EbgR+nJRj0qSLkuF4j4nT9rHmqCnP/1zGy7Poz+fPqnWMYDdPgBKuwkdWkIRi2ErP9GNrVpuPU04VyfxFB6jWGiwIDAQAB",
+  "permissions": [
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://music.youtube.com/*"
+      ],
+      "js": [
+        "player.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://app.devin.ai/*"
+      ],
+      "js": [
+        "bots.js"
+      ]
+    }
+  ]
+}

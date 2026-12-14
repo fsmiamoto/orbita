@@ -2,7 +2,7 @@ APP := .build/orbita.app
 ICON := .build/orbita.iconset
 APPLICATIONS := $(HOME)/Applications
 
-.PHONY: app install test check lint format
+.PHONY: app cask install test check lint format
 
 app: .build/orbita.icns
 	swift build -c release --product orbita $(SWIFT_FLAGS)
@@ -24,6 +24,9 @@ app: .build/orbita.icns
 		sips -Z $$((size * 2)) .build/icon.png --out $$base@2x.png >/dev/null; \
 	done
 	iconutil -c icns $(ICON) -o $@
+
+cask: app
+	./scripts/package-cask $(APP)
 
 install: app
 	mkdir -p "$(APPLICATIONS)"
