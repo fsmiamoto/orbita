@@ -7,10 +7,71 @@ private let bar = CGRect(x: -600, y: 762, width: 400, height: 38)
 private let outside = CGPoint(x: bar.midX, y: bar.minY - 1)
 private let inside = CGPoint(x: bar.midX, y: bar.midY)
 
+private let menuBar = CGRect(x: -800, y: 776, width: 800, height: 24)
+private let topEdge = CGPoint(x: bar.midX, y: menuBar.maxY)
+private let belowMenu = CGPoint(x: bar.midX, y: menuBar.minY - 1)
+
 private extension AutoHide {
-  mutating func move(to point: CGPoint, at time: TimeInterval) {
-    update(enabled: true, pointer: point, frame: bar, heldOpen: false, now: time)
+  mutating func move(
+    to point: CGPoint, at time: TimeInterval, enabled: Bool = true, menuBar: CGRect? = nil
+  ) {
+    update(
+      enabled: enabled, pointer: point, frame: bar, heldOpen: false, now: time, menuBar: menuBar)
   }
+}
+
+@Test(arguments: [menuBar.minX + 1, bar.midX, menuBar.maxX - 1])
+func edgeDwellYieldsAcrossScreenEvenWithAutoHideDisabled(x: CGFloat) {
+  var hide = AutoHide()
+  let edge = CGPoint(x: x, y: menuBar.maxY)
+  hide.move(to: edge, at: 0, enabled: false, menuBar: menuBar)
+  hide.move(to: edge, at: 0.29, enabled: false, menuBar: menuBar)
+  #expect(!hide.hidden)
+  hide.move(to: edge, at: 0.3, enabled: false, menuBar: menuBar)
+  #expect(hide.hidden)
+  hide.move(to: inside, at: 1, enabled: false, menuBar: menuBar)
+  #expect(hide.hidden)
+  hide.move(to: belowMenu, at: 2, enabled: false, menuBar: menuBar)
+  #expect(!hide.hidden)
+}
+
+@Test func leavingTopEdgeWithinMenuBarRestartsDwell() {
+  var hide = AutoHide()
+  hide.move(to: topEdge, at: 0, enabled: false, menuBar: menuBar)
+  hide.move(to: inside, at: 0.2, enabled: false, menuBar: menuBar)
+  hide.move(to: inside, at: 0.6, enabled: false, menuBar: menuBar)
+  #expect(!hide.hidden)
+  hide.move(to: topEdge, at: 1, enabled: false, menuBar: menuBar)
+  hide.move(to: topEdge, at: 1.2, enabled: false, menuBar: menuBar)
+  #expect(!hide.hidden)
+  hide.move(to: topEdge, at: 1.31, enabled: false, menuBar: menuBar)
+  #expect(hide.hidden)
+}
+
+@Test func missingMenuBarDisablesEdgeDwell() {
+  var hide = AutoHide()
+  hide.move(to: topEdge, at: 0)
+  hide.move(to: topEdge, at: 1)
+  #expect(!hide.hidden)
+}
+
+@Test func autoHideRevealsAtEdgeThenYieldsUntilMenuExit() {
+  var hide = AutoHide()
+  hide.move(to: outside, at: 0, menuBar: menuBar)
+  hide.move(to: outside, at: 0.5, menuBar: menuBar)
+  #expect(hide.hidden)
+  hide.move(to: topEdge, at: 1, menuBar: menuBar)
+  #expect(!hide.hidden)
+  hide.move(to: topEdge, at: 1.31, menuBar: menuBar)
+  #expect(hide.hidden)
+  hide.move(to: topEdge, at: 2, menuBar: menuBar)
+  #expect(hide.hidden)
+  hide.move(to: CGPoint(x: menuBar.minX + 1, y: menuBar.midY), at: 3, menuBar: menuBar)
+  #expect(hide.hidden)
+  hide.move(to: topEdge, at: 4, menuBar: menuBar)
+  #expect(hide.hidden)
+  hide.move(to: belowMenu, at: 5, menuBar: menuBar)
+  #expect(!hide.hidden)
 }
 
 @Test func workspaceSwitchRevealsBarAndRestartsCountdown() {

@@ -7,34 +7,37 @@ final class Panel: NSPanel {
   var isPinned: () -> Bool = { false }
   private var showingMenu = false
   private var autoHide = AutoHide()
-  private var autoHideTask: Task<Void, Never>?
+  private var autoHideEnabled = false
+  var menuBar: CGRect?
 
-  @objc func toggleAutoHide() {
-    if let autoHideTask {
-      autoHideTask.cancel()
-      self.autoHideTask = nil
-      updateVisibility()
-    } else {
-      // A hidden panel must pass clicks through, so its tracking areas can't wake it.
-      autoHideTask = Task { [weak self] in
-        while !Task.isCancelled, self != nil {
+  func startTracking(autoHideEnabled: Bool) {
+    self.autoHideEnabled = autoHideEnabled
+    // A hidden panel passes clicks through, so tracking areas can't wake it.
+    Task { [weak self] in
+      while !Task.isCancelled, self != nil {
+        if self?.menuBar != nil || self?.autoHideEnabled == true {
           self?.updateVisibility()
-          try? await Task.sleep(for: .milliseconds(80))
         }
+        try? await Task.sleep(for: .milliseconds(80))
       }
     }
   }
 
+  @objc func toggleAutoHide() {
+    autoHideEnabled.toggle()
+    updateVisibility()
+  }
+
   func workspaceChanged() {
-    if autoHideTask != nil { updateVisibility(workspaceChanged: true) }
+    if autoHideEnabled { updateVisibility(workspaceChanged: true) }
   }
 
   private func updateVisibility(workspaceChanged: Bool = false) {
     let wasHidden = autoHide.hidden
     autoHide.update(
-      enabled: autoHideTask != nil, pointer: NSEvent.mouseLocation, frame: frame,
+      enabled: autoHideEnabled, pointer: NSEvent.mouseLocation, frame: frame,
       heldOpen: showingMenu || isPinned(), now: ProcessInfo.processInfo.systemUptime,
-      workspaceChanged: workspaceChanged)
+      workspaceChanged: workspaceChanged, menuBar: showingMenu ? nil : menuBar)
     guard autoHide.hidden != wasHidden else { return }
     if autoHide.hidden { dismiss() }
     ignoresMouseEvents = autoHide.hidden
@@ -52,7 +55,7 @@ final class Panel: NSPanel {
       withTitle: tr("Auto-hide", "Ocultar automaticamente"),
       action: #selector(toggleAutoHide), keyEquivalent: "")
     hide.target = self
-    hide.state = autoHideTask == nil ? .off : .on
+    hide.state = autoHideEnabled ? .on : .off
     menu.addItem(.separator())
     let quit = menu.addItem(
       withTitle: tr("Quit orbita", "Sair do orbita"),
@@ -139,7 +142,7 @@ final class Panel: NSPanel {
     panel.orderFrontRegardless()
     music.start()
     devin.start()
-    if OrbitaConfig.current.autoHide(arguments: CommandLine.arguments) { panel.toggleAutoHide() }
+    panel.startTracking(autoHideEnabled: OrbitaConfig.current.autoHide(arguments: CommandLine.arguments))
   }
   func applicationDidChangeScreenParameters(_ notification: Notification) {
     if panel != nil { layout() }
@@ -150,6 +153,8 @@ final class Panel: NSPanel {
     let h = max(38, screen.safeAreaInsets.top)
     let y = screen.frame.maxY - Self.offset(
       CommandLine.arguments, bundled: Bundle.main.bundleURL.pathExtension == "app")
+    panel.menuBar = y == screen.frame.maxY
+      ? CGRect(x: screen.frame.minX, y: y - h, width: screen.frame.width, height: h) : nil
     let left = screen.auxiliaryTopLeftArea?.maxX ?? screen.frame.midX - 105
     let right = screen.auxiliaryTopRightArea?.minX ?? screen.frame.midX + 105
     let gap = right - left + 24
