@@ -23,6 +23,8 @@ struct YouTubeTrack: Decodable, Sendable {
 }
 
 struct YouTubeSnapshot: Decodable, Sendable {
+  private static let queueLimit = 12
+
   let token: String
   var current: YouTubeTrack
   var queue: [YouTubeTrack]
@@ -40,7 +42,7 @@ struct YouTubeSnapshot: Decodable, Sendable {
     guard var result = try? JSONDecoder().decode(Self.self, from: data),
       !result.token.isEmpty, !result.current.title.isEmpty
     else { return nil }
-    result.queue = Array(result.queue.prefix(3))
+    result.queue = Array(result.queue.prefix(Self.queueLimit))
     return result
   }
 

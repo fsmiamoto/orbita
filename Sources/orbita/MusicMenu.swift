@@ -190,7 +190,8 @@ struct MusicMenu: View {
         }
         if let youtube, !youtube.queue.isEmpty {
           Divider().frame(height: 120)
-          queue(youtube.queue).frame(width: queueWidth, alignment: .leading)
+          queue(youtube.queue, current: track.title)
+            .frame(width: queueWidth, height: 142, alignment: .topLeading)
         }
       }
     }.frame(height: 142)
@@ -287,29 +288,42 @@ extension MusicMenu {
         liked == true ? .isSelected : [])
   }
 
-  fileprivate func queue(_ tracks: [YouTubeTrack]) -> some View {
+  fileprivate func queue(_ tracks: [YouTubeTrack], current: String) -> some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(tr("Up next", "A seguir")).font(.system(size: 12, weight: .semibold))
         .foregroundStyle(accent).frame(height: 16)
-      ForEach(tracks.prefix(3).indices, id: \.self) { index in
-        let track = tracks[index]
-        Button {
-          music.sendYouTube("select", value: Double(index))
-        } label: {
-          HStack(spacing: 10) {
-            cover(track.artwork, side: 32)
-            VStack(alignment: .leading, spacing: 1) {
-              Text(track.title).font(.system(size: 13, weight: .semibold))
-              if let artist = track.artist {
-                Text(artist).font(.system(size: 11)).foregroundStyle(
-                  palette.foreground.opacity(0.75))
-              }
+      ScrollViewReader { proxy in
+        ScrollView(.vertical) {
+          VStack(alignment: .leading, spacing: 2) {
+            ForEach(tracks.indices, id: \.self) { index in
+              let track = tracks[index]
+              Button {
+                music.sendYouTube("select", value: Double(index))
+              } label: {
+                HStack(spacing: 10) {
+                  cover(track.artwork, side: 32)
+                  VStack(alignment: .leading, spacing: 1) {
+                    Text(track.title).font(.system(size: 13, weight: .semibold))
+                    if let artist = track.artist {
+                      Text(artist).font(.system(size: 11)).foregroundStyle(
+                        palette.foreground.opacity(0.75))
+                    }
+                  }
+                  Spacer(minLength: 0)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                  .frame(height: 38).padding(.horizontal, 3)
+              }.help(tr("Play ", "Reproduzir ") + track.title)
+                .id(index)
             }
-            Spacer(minLength: 0)
-          }.frame(height: 38).padding(.horizontal, 3)
-        }.help(tr("Play ", "Reproduzir ") + track.title)
+          }.frame(maxWidth: .infinity, alignment: .leading)
+        }.scrollIndicators(.automatic)
+          .frame(maxHeight: .infinity)
+          .onChange(of: current) { _, _ in
+            proxy.scrollTo(0, anchor: .top)
+          }
       }
     }
+    .frame(maxHeight: .infinity, alignment: .topLeading)
   }
 }
 

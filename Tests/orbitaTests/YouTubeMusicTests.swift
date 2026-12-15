@@ -14,7 +14,7 @@ private func song(_ liked: String = "false") -> Data {
 
 @Test func youtubeCommandsTargetTheDisplayedQueue() throws {
   let snapshot = try #require(YouTubeSnapshot.decode(song()))
-  #expect(snapshot.queue.count == 3)
+  #expect(snapshot.queue.count == 4)
   #expect(snapshot.timeline?.elapsed == 32)
   #expect(snapshot.timeline?.rate == 0)
   let command = try #require(snapshot.command("select", value: 2))
@@ -22,13 +22,28 @@ private func song(_ liked: String = "false") -> Data {
   #expect(dict["token"] as? String == "tab-42")
   #expect(dict["value"] as? Int == 2)
   #expect(dict["action"] as? String == "select")
-  #expect(snapshot.command("select", value: 3) == nil)
+  #expect(snapshot.command("select", value: 3) != nil)
+  #expect(snapshot.command("select", value: 4) == nil)
   #expect(snapshot.command("select", value: -1) == nil)
   #expect(snapshot.command("seek", value: 30) != nil)
   #expect(snapshot.command("seek", value: 241) == nil)
   #expect(snapshot.command("like", value: 0) != nil)
   let signedOut = try #require(YouTubeSnapshot.decode(song("null")))
   #expect(signedOut.command("like", value: 0) == nil)
+}
+
+@Test func youtubeQueueIsBoundedToTwelveUpcomingTracks() throws {
+  let queue = (0..<16).map { ["title": "Queue \($0)"] }
+  let object: [String: Any] = [
+    "token": "tab-42", "current": ["title": "Now playing"], "queue": queue,
+    "liked": false, "playing": true,
+  ]
+  let data = try JSONSerialization.data(withJSONObject: object)
+  let snapshot = try #require(YouTubeSnapshot.decode(data))
+  #expect(snapshot.queue.count == 12)
+  #expect(snapshot.queue.last?.title == "Queue 11")
+  #expect(snapshot.command("select", value: 11) != nil)
+  #expect(snapshot.command("select", value: 12) == nil)
 }
 
 @Test func youtubeThumbnailSourcesAreLimitedToImageHosts() throws {

@@ -166,7 +166,7 @@ The extension runs only on `music.youtube.com` and `app.devin.ai`. Each widget g
 
 ### YouTube Music
 
-Click the cover or note to see up to three upcoming songs when the player supplies a queue. Select one to play it, drag the progress bar to seek or click the thumb to toggle a like on your signed-in account. YouTube Music starts pinned so a video in another tab won't take over the controls. Unpin it to follow the macOS media session when `media-control` is available. Closing the music tab restores the standard player.
+Click the cover or note to see up to 12 upcoming songs when the player supplies a queue. Scroll **Up next** to browse and select a song, drag the progress bar to seek or click the thumb to toggle a like on your signed-in account. YouTube Music starts pinned so a video in another tab won't take over the controls. Unpin it to follow the macOS media session when `media-control` is available. Closing the music tab restores the standard player.
 
 The extension reads the visible player and queue. Orbita fetches thumbnails from Google image hosts and keeps the current queue in memory. YouTube layout changes can affect the controls.
 
