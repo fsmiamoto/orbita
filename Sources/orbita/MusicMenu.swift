@@ -54,48 +54,46 @@ private extension MusicTrack {
 
 struct MusicMenu: View {
   @Environment(\.barColors) private var palette
+  @Environment(\.orbitaReduceMotion) private var reduceMotion
+  @State private var likePulse = 0
   @ObservedObject var music: Music
   let pinned: Bool
 
-  var body: some View {
-    Group {
-      if pinned, let youtube = music.youtube {
-        youtubePlayer(youtube).frame(maxWidth: 752)
-      } else {
-        standard.padding(.horizontal, 10).frame(maxWidth: 560)
-      }
-    }.font(.system(size: 14, weight: .medium)).lineLimit(1)
-      .foregroundStyle(palette.foreground).buttonStyle(Touch())
-      .frame(height: pinned ? 174 : 44)
+  private var hue: CGFloat? { music.display.artwork?.hue }
+
+  private var accent: Color {
+    guard pinned, let hue else { return palette.accent }
+    return palette.scheme == .light
+      ? Color(hue: hue, saturation: 0.8, brightness: 0.4)
+      : Color(hue: hue, saturation: 0.42, brightness: 1)
   }
 
-  @ViewBuilder private var standard: some View {
+  var body: some View {
+    content.font(.system(size: 14, weight: .medium)).lineLimit(1)
+      .foregroundStyle(palette.foreground).buttonStyle(Touch())
+      .frame(maxWidth: .infinity).frame(height: pinned ? 174 : 44)
+  }
+
+  @ViewBuilder private var content: some View {
     switch music.display.state {
     case .idle: message(tr("Nothing playing", "Nada tocando"))
     case .unavailable: message(tr("Playback unavailable", "Reprodução indisponível"))
     case .track(let track):
       if pinned {
-        player(track)
+        player(track, youtube: music.youtube).frame(maxWidth: music.youtube == nil ? 560 : 764)
       } else {
-        HStack(spacing: 12) {
-          Image(systemName: symbol(track)).foregroundStyle(palette.accent)
-            .accessibilityLabel(track.status)
-          Text(track.title).fontWeight(.semibold)
-          Spacer(minLength: 0)
+        HStack(spacing: 14) {
+          cover(music.display.artwork, side: 28)
+          Text(track.title).fontWeight(.semibold).accessibilityValue(track.status)
           if let artist = track.artist {
-            Text(artist).foregroundStyle(palette.foreground.opacity(0.75))
-              .frame(maxWidth: 190, alignment: .trailing)
+            Text(artist).font(.system(size: 13)).foregroundStyle(palette.foreground.opacity(0.75))
           }
-        }
+          Spacer(minLength: 0)
+          if let timeline = music.display.timeline {
+            progress(timeline).frame(width: 190)
+          }
+        }.frame(maxWidth: 764)
       }
-    }
-  }
-
-  private func symbol(_ track: MusicTrack) -> String {
-    switch track.isPlaying {
-    case true?: "waveform"
-    case false?: "pause.fill"
-    case nil: "music.note"
     }
   }
 
@@ -107,91 +105,94 @@ struct MusicMenu: View {
     }
   }
 
-  private func sleeve(_ art: CoverArt?, width: CGFloat) -> some View {
-    let side = width / 1.5
-    let tint = art?.tint.map { Color(cgColor: $0) } ?? palette.accent
-    return cover(art?.image, width: side, height: side)
-      .frame(width: width, alignment: .leading)
-      .background {
-        RadialGradient(colors: [tint.opacity(0.36), .clear], center: .center,
-          startRadius: 0, endRadius: side * 1.1)
-          .frame(width: side * 2.2, height: 174)
-        Canvas { context, size in
-          let r = side * 0.47
-          let center = CGPoint(x: size.width / 2, y: size.height / 2)
-          func ring(_ radius: CGFloat) -> Path {
-            Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius,
-              width: 2 * radius, height: 2 * radius))
-          }
-          let disc = ring(r)
-          context.fill(disc, with: .color(Color(white: 0.045)))
-          context.stroke(disc, with: .color(.white.opacity(0.32)), lineWidth: 1)
-          var sheen = Path()
-          for angle in [-52.0, 42.0] {
-            sheen.move(to: center)
-            sheen.addArc(center: center, radius: r, startAngle: .degrees(angle - 14),
-              endAngle: .degrees(angle + 14), clockwise: false)
-          }
-          context.fill(sheen, with: .color(.white.opacity(0.12)))
-          var grooves = Path()
-          for i in 1...8 { grooves.addPath(ring(r * (1 - CGFloat(i) * 0.07))) }
-          context.stroke(grooves, with: .color(.white.opacity(0.13)), lineWidth: 0.5)
-          context.fill(ring(r * 0.37), with: .color(tint))
-          context.fill(ring(2), with: .color(.black))
-        }.frame(width: side, height: side).offset(x: side * 0.27)
-      }
-      .allowsHitTesting(false).accessibilityHidden(true)
-  }
-
-  private func cover(_ image: CGImage?, width: CGFloat, height: CGFloat) -> some View {
-    let shape = RoundedRectangle(cornerRadius: min(6, height / 6), style: .continuous)
-    return Group {
-      if let image {
+  private func cover(_ art: CoverArt?, side: CGFloat) -> some View {
+    let shape = RoundedRectangle(cornerRadius: min(12, side / 8), style: .continuous)
+    return ZStack {
+      if let image = art?.image {
         Image(decorative: image, scale: 1).resizable().scaledToFill()
       } else {
-        ZStack {
-          palette.background
-          palette.accent.opacity(0.14)
-          Image(systemName: "music.note").font(.system(size: height * 0.35))
+        palette.accent.opacity(0.14).overlay {
+          Image(systemName: "music.note").font(.system(size: side * 0.4))
             .foregroundStyle(palette.accent)
         }
       }
-    }.frame(width: width, height: height).clipShape(shape)
+    }.frame(width: side, height: side).clipShape(shape)
+      .overlay(shape.strokeBorder(palette.overlay.opacity(0.12)))
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.11), value: art?.image != nil)
       .accessibilityHidden(true)
   }
 
-  private func player(_ track: MusicTrack) -> some View {
-    HStack(spacing: 20) {
-      sleeve(music.display.artwork, width: 192)
-      VStack(alignment: .leading, spacing: 5) {
-        HStack {
-          Text(music.changingTrack ? tr("Changing tracks…", "Trocando faixa…")
-            : music.commandFailed ? tr("Command failed", "Falha no comando") : track.status)
-            .foregroundStyle(music.commandFailed && !music.changingTrack ? palette.warning : palette.accent)
-          if music.youtubeAvailable {
-            Spacer(minLength: 0)
-            pinButton(compact: true)
-          }
+  // Only the cover and metadata change identity. Keep every control in place.
+  private func trackLayer(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+    ZStack(alignment: .leading) {
+      content().id(title)
+        .transition(reduceMotion ? .identity : .asymmetric(
+          insertion: .opacity.combined(with: .offset(x: 6)),
+          removal: .opacity.combined(with: .offset(x: -4))))
+    }.animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: title)
+  }
+
+  private func player(_ track: MusicTrack, youtube: YouTubeSnapshot?) -> some View {
+    GeometryReader { frame in
+      let width = frame.size.width
+      let gap = min(23, max(10, (width - 420) / 14))
+      // Reserve the queue even while it loads, so play, like and seek never move.
+      let queueWidth = min(266, width * 0.35)
+      let playerWidth = youtube == nil ? width : width - queueWidth - 2 * gap - 1
+      let side = min(110, playerWidth - gap - 188)
+      let controls = playerWidth - (side >= 64 ? side + gap : 0)
+      HStack(spacing: gap) {
+        if side >= 64 {
+          trackLayer(track.title) {
+            cover(music.display.artwork, side: side)
+          }.allowsHitTesting(false)
         }
-        Text(track.title).font(.system(size: 18, weight: .semibold, design: .rounded))
-          .help(track.title)
-        Text([track.artist, track.album].compactMap { $0 }.joined(separator: " · "))
-          .foregroundStyle(palette.foreground.opacity(0.75))
-        if let timeline = music.display.timeline {
-          if timeline.rate == 0 {
-            progress(timeline.fraction(at: .now))
-          } else {
-            TimelineView(.periodic(from: .now, by: 1)) { tick in
-              progress(timeline.fraction(at: tick.date))
+        VStack(alignment: .leading, spacing: 4) {
+          HStack(spacing: 5) {
+            if youtube != nil {
+              Image(systemName: "play.circle").foregroundStyle(.white)
+                .background(.red, in: Circle()).font(.system(size: 15, weight: .medium))
+                .accessibilityHidden(true)
+              Text("YouTube Music").foregroundStyle(accent)
+            } else {
+              Text(music.changingTrack ? tr("Changing tracks…", "Trocando faixa…")
+                : music.commandFailed ? tr("Command failed", "Falha no comando") : track.status)
+                .foregroundStyle(music.commandFailed && !music.changingTrack ? palette.warning : accent)
             }
-          }
-        } else {
-          Spacer(minLength: 0)
+            Spacer(minLength: 0)
+            if music.youtubeAvailable { pinButton(compact: true) }
+          }.font(.system(size: 12, weight: .semibold)).frame(width: controls, height: 23)
+          HStack(spacing: 8) {
+            trackLayer(track.title) {
+              VStack(alignment: .leading, spacing: 2) {
+                Text(track.title).font(.system(size: 21, weight: .semibold))
+                  .minimumScaleFactor(0.72).allowsTightening(true)
+                  .frame(height: 25).help(track.title)
+                Text([track.artist, track.album].compactMap { $0 }.joined(separator: " · "))
+                  .foregroundStyle(palette.foreground.opacity(0.75)).frame(height: 17)
+              }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            if let youtube { likeButton(youtube.liked) }
+          }.frame(width: controls)
+          Group {
+            if let youtube, let timeline = youtube.timeline {
+              SeekBar(timeline: timeline, accent: accent) { music.sendYouTube("seek", value: $0) }
+                .id(youtube.token)
+            } else if let timeline = music.display.timeline {
+              progress(timeline)
+            } else {
+              Color.clear
+            }
+          }.frame(width: controls, height: 18)
+          HStack(spacing: 6) {
+            transport(track.isPlaying)
+          }.frame(width: controls)
         }
-        HStack(spacing: 10) {
-          transport(track.isPlaying)
+        if let youtube, !youtube.queue.isEmpty {
+          Divider().frame(height: 120)
+          queue(youtube.queue).frame(width: queueWidth, alignment: .leading)
         }
-      }.frame(maxWidth: .infinity, alignment: .leading)
+      }
     }.frame(height: 142)
   }
 
@@ -208,13 +209,26 @@ struct MusicMenu: View {
     }.disabled(music.sending || music.changingTrack)
   }
 
-  private func progress(_ fraction: Double) -> some View {
-    Capsule().fill(palette.foreground.opacity(0.18))
-      .overlay { Capsule().fill(palette.accent).scaleEffect(x: fraction, anchor: .leading) }
-      .frame(height: 3).frame(maxHeight: .infinity)
-      .accessibilityElement()
-      .accessibilityLabel(tr("Playback progress", "Progresso da reprodução"))
-      .accessibilityValue("\(Int((fraction * 100).rounded()))%")
+  private func progress(_ timeline: PlaybackTimeline) -> some View {
+    TimelineView(.animation(minimumInterval: 1, paused: timeline.rate == 0)) { tick in
+      let fraction = timeline.fraction(at: tick.date)
+      HStack(spacing: 10) {
+        Text(playbackClock(timeline.duration * fraction))
+        Capsule().fill(palette.foreground.opacity(0.2))
+          .overlay { Capsule().fill(accent).scaleEffect(x: fraction, anchor: .leading) }
+          .frame(height: 4)
+        Text(playbackClock(timeline.duration))
+      }.font(.system(size: 11, weight: .medium)).monospacedDigit()
+        .foregroundStyle(palette.foreground.opacity(0.75))
+        .accessibilityElement()
+        .accessibilityLabel(tr("Playback progress", "Progresso da reprodução"))
+        .accessibilityValue("\(Int((fraction * 100).rounded()))%")
+    }
+  }
+
+  private var onAccent: Color {
+    guard hue != nil else { return palette.onAccent }
+    return palette.scheme == .light ? .white : .black
   }
 
   private func control(
@@ -226,63 +240,16 @@ struct MusicMenu: View {
       Task { await music.send(action) }
     } label: {
       Image(systemName: icon).font(.system(size: 18, weight: .medium))
-        .foregroundStyle(primary ? palette.onAccent : palette.foreground)
+        .contentTransition(reduceMotion || !primary ? .identity :
+          .symbolEffect(.replace.magic(fallback: .replace), options: .speed(1.8)))
+        .foregroundStyle(primary ? onAccent : palette.foreground)
         .frame(width: 40, height: 40)
-        .background(primary ? palette.accent : .clear, in: Circle())
+        .background(primary ? accent : .clear, in: Circle())
     }.accessibilityLabel(label)
   }
 }
 
 extension MusicMenu {
-  fileprivate func youtubePlayer(_ youtube: YouTubeSnapshot) -> some View {
-    GeometryReader { frame in
-      let width = frame.size.width
-      let gap: CGFloat = width < 640 ? 10 : 18
-      // A queue can arrive or disappear mid-track. Only the metadata may expand:
-      // keep every action (including the seek range) at the same coordinates.
-      let queueWidth = width * 0.32
-      let playerWidth = width - queueWidth - 2 * gap - 1
-      let artWidth = min(192, playerWidth - gap - 212)
-      let controls = playerWidth - (artWidth >= 78 ? artWidth + gap : 0)
-      HStack(spacing: gap) {
-        if artWidth >= 78 {
-          sleeve(youtube.current.artwork, width: artWidth)
-        }
-        VStack(alignment: .leading, spacing: 4) {
-          HStack(spacing: 5) {
-            Image(systemName: "play.circle").foregroundStyle(.white)
-              .background(.red, in: Circle()).font(.system(size: 15, weight: .medium))
-              .accessibilityHidden(true)
-            Text("YouTube Music").font(.system(size: 12, weight: .semibold))
-              .foregroundStyle(palette.accent)
-            Spacer(minLength: 0)
-            pinButton(compact: true)
-          }.frame(width: controls)
-          Text(youtube.current.title).font(.system(size: 18, weight: .semibold, design: .rounded))
-            .frame(height: 25).help(youtube.current.title)
-          // Reserve the artist line even when metadata arrives after the queue.
-          Text(youtube.current.artist ?? "").foregroundStyle(palette.foreground.opacity(0.75))
-            .frame(height: 20)
-          if let timeline = youtube.timeline {
-            SeekBar(timeline: timeline) { music.sendYouTube("seek", value: $0) }
-              .frame(width: controls).id(youtube.token)
-          } else {
-            Spacer(minLength: 0)
-          }
-          HStack(spacing: 4) {
-            transport(youtube.playing)
-            Spacer(minLength: 0)
-            likeButton(youtube.liked)
-          }.padding(.horizontal, -6).frame(width: controls)
-        }.frame(maxWidth: .infinity, alignment: .leading)
-        if !youtube.queue.isEmpty {
-          Divider()
-          queue(youtube.queue).frame(width: queueWidth, alignment: .leading)
-        }
-      }
-    }.frame(height: 142)
-  }
-
   fileprivate func pinButton(compact: Bool) -> some View {
     let locked = music.youtubePinned
     let label =
@@ -296,7 +263,7 @@ extension MusicMenu {
         Image(systemName: locked ? "pin.fill" : "pin")
         Text(compact ? (locked ? tr("Pinned", "Fixado") : tr("Pin", "Fixar")) : label)
       }.font(.system(size: 11, weight: .semibold))
-        .foregroundStyle(locked ? palette.accent : palette.foreground.opacity(0.8))
+        .foregroundStyle(locked ? accent : palette.foreground.opacity(0.8))
         .padding(.horizontal, 5).frame(height: 23)
     }.help(label).accessibilityLabel(label)
       .accessibilityAddTraits(locked ? .isSelected : [])
@@ -308,11 +275,13 @@ extension MusicMenu {
       ? tr("Sign in to YouTube Music to like tracks", "Entre no YouTube Music para curtir faixas")
       : (liked == true ? tr("Remove like", "Remover curtida") : tr("Like", "Curtir"))
     return Button {
+      if !reduceMotion { likePulse += 1 }
       music.sendYouTube("like")
     } label: {
       Image(systemName: liked == true ? "hand.thumbsup.fill" : "hand.thumbsup")
-        .foregroundStyle(liked == true ? palette.accent : palette.foreground)
-        .font(.system(size: 17)).frame(width: 40, height: 40)
+        .symbolEffect(.bounce, options: .speed(1.8), value: likePulse)
+        .foregroundStyle(liked == true ? accent : palette.foreground)
+        .font(.system(size: 17)).frame(width: 32, height: 32)
     }.disabled(liked == nil).opacity(liked == nil ? 0.4 : 1)
       .help(label).accessibilityLabel(label).accessibilityAddTraits(
         liked == true ? .isSelected : [])
@@ -321,14 +290,14 @@ extension MusicMenu {
   fileprivate func queue(_ tracks: [YouTubeTrack]) -> some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(tr("Up next", "A seguir")).font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(palette.accent).frame(height: 20)
+        .foregroundStyle(accent).frame(height: 16)
       ForEach(tracks.prefix(3).indices, id: \.self) { index in
         let track = tracks[index]
         Button {
           music.sendYouTube("select", value: Double(index))
         } label: {
           HStack(spacing: 10) {
-            cover(track.artwork?.image, width: 40, height: 31)
+            cover(track.artwork, side: 32)
             VStack(alignment: .leading, spacing: 1) {
               Text(track.title).font(.system(size: 13, weight: .semibold))
               if let artist = track.artist {
@@ -337,34 +306,39 @@ extension MusicMenu {
               }
             }
             Spacer(minLength: 0)
-          }.frame(height: 38).padding(.horizontal, 4)
-        }.padding(.horizontal, -4)
-          .help(tr("Play ", "Reproduzir ") + track.title)
+          }.frame(height: 38).padding(.horizontal, 3)
+        }.help(tr("Play ", "Reproduzir ") + track.title)
       }
-      Spacer(minLength: 0)
     }
   }
+}
+
+private func playbackClock(_ seconds: Double) -> String {
+  guard seconds.isFinite, (0..<1e9).contains(seconds) else { return "—" }
+  return Duration.seconds(seconds.rounded(.down)).formatted(.time(pattern: .minuteSecond))
 }
 
 private struct SeekBar: View {
   @Environment(\.barColors) private var palette
   @GestureState private var dragging: Double?
   let timeline: PlaybackTimeline
+  let accent: Color
   let seek: (Double) -> Void
 
   var body: some View {
     TimelineView(.animation(minimumInterval: 1, paused: timeline.rate == 0)) { tick in
       let fraction = dragging ?? timeline.fraction(at: tick.date)
       let elapsed = fraction * timeline.duration
-      HStack(spacing: 8) {
-        Text(clock(elapsed))
+      HStack(spacing: 10) {
+        Text(playbackClock(elapsed))
         GeometryReader { frame in
           let width = max(1, frame.size.width)
-          Capsule().fill(palette.foreground.opacity(0.18))
-            .overlay(alignment: .leading) {
-              Capsule().fill(palette.accent).frame(width: fraction * width)
-            }
-            .frame(height: 3).frame(height: frame.size.height)
+          let position = fraction * width
+          ZStack(alignment: .leading) {
+            Capsule().fill(palette.foreground.opacity(0.18)).frame(width: width, height: 4)
+            Capsule().fill(accent).frame(width: position, height: 4)
+            Circle().fill(accent).frame(width: 10, height: 10).offset(x: position - 5)
+          }.frame(height: frame.size.height)
             .contentShape(Rectangle())
             .gesture(
               DragGesture(minimumDistance: 0)
@@ -375,19 +349,15 @@ private struct SeekBar: View {
                   seek(min(1, max(0, value.location.x / width)) * timeline.duration)
                 })
         }
-        Text(clock(timeline.duration))
-      }.font(.system(size: 10, weight: .medium)).monospacedDigit()
+        Text(playbackClock(timeline.duration))
+      }.font(.system(size: 11, weight: .medium)).monospacedDigit()
         .foregroundStyle(palette.foreground.opacity(0.8))
         .accessibilityElement()
         .accessibilityLabel(tr("Playback position", "Posição da reprodução"))
-        .accessibilityValue(clock(elapsed) + " / " + clock(timeline.duration))
+        .accessibilityValue(playbackClock(elapsed) + " / " + playbackClock(timeline.duration))
         .accessibilityAdjustableAction { direction in
           seek(max(0, min(timeline.duration, elapsed + (direction == .increment ? 5 : -5))))
         }
     }.frame(height: 18)
-  }
-
-  private func clock(_ seconds: Double) -> String {
-    Duration.seconds(seconds.rounded(.down)).formatted(.time(pattern: .minuteSecond))
   }
 }

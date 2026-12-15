@@ -1,3 +1,4 @@
+import CoreLocation
 import Testing
 
 @testable import orbita
@@ -42,14 +43,20 @@ private func counters(_ time: Double, _ bytes: UInt64, index: UInt32 = 1) -> Tra
   var traffic = Traffic()
   let base: UInt64 = 1 << 33
   traffic.record(counters(0, base))
-  #expect(traffic.downloads.isEmpty && traffic.upload == nil)
+  #expect(traffic.samples.isEmpty)
   traffic.record(counters(0.5, base + 1_000_000))
-  #expect(traffic.downloads == [16] && traffic.upload == 8)
+  #expect(traffic.samples.last?.download == 16 && traffic.samples.last?.upload == 8)
   traffic.record(counters(2.5, base + 3_000_000))
-  #expect(traffic.trace == [100, 50])
+  #expect(traffic.samples.map(\.download) == [16, 8])
+  #expect(traffic.samples.map(\.upload) == [8, 4])
+  #expect(traffic.sample(at: 37) == nil)
+  #expect(traffic.sample(at: 38)?.time == 0.5)
+  #expect(traffic.sample(at: 39)?.time == 2.5)
+  #expect(traffic.sample(at: 40) == nil)
   for i in 3...50 { traffic.record(counters(Double(i), base + 3_000_000)) }
-  #expect(traffic.upload == 0)
-  #expect(traffic.trace == Array(repeating: 0, count: 40))
+  #expect(traffic.samples.count == 40)
+  #expect(traffic.sample(at: 0)?.time == 11)
+  #expect(traffic.samples.allSatisfy { $0.download == 0 && $0.upload == 0 })
 }
 
 @Test func interfaceChangeDisconnectSleepAndCounterResetInvalidateRates() {
@@ -58,21 +65,61 @@ private func counters(_ time: Double, _ bytes: UInt64, index: UInt32 = 1) -> Tra
     var traffic = Traffic()
     traffic.record(counters(1, 10))
     traffic.record(counters(2, 20))
-    #expect(!traffic.trace.isEmpty)
+    #expect(!traffic.samples.isEmpty)
     traffic.record(invalid)
-    #expect(traffic.trace.isEmpty && traffic.upload == nil)
+    #expect(traffic.samples.isEmpty)
   }
 }
 
 @Test func wirelessTitleDistinguishesPowerAndPrivacy() {
-  #expect(WirelessLink.title(enabled: false, network: "old", ip: "old") == tr("Off", "Desativado"))
+  #expect(WirelessLink(ssid: "old").title(enabled: false, ip: "old") == tr("Off", "Desativado"))
+  #expect(WirelessLink().title(enabled: nil, ip: nil) == tr("Unavailable", "Indisponível"))
   #expect(
-    WirelessLink.title(enabled: nil, network: nil, ip: nil) == tr("Unavailable", "Indisponível"))
-  #expect(
-    WirelessLink.title(enabled: true, network: "<redacted>", ip: nil)
+    WirelessLink(ssid: "<redacted>").title(enabled: true, ip: nil)
       == tr("Unavailable", "Indisponível"))
   #expect(
-    WirelessLink.title(enabled: true, network: nil, ip: "local")
+    WirelessLink().title(enabled: true, ip: "local")
       == tr("Name unavailable", "Nome indisponível"))
-  #expect(WirelessLink.title(enabled: true, network: "Test", ip: nil) == "Test")
+  #expect(WirelessLink(ssid: "Test").title(enabled: true, ip: nil) == "Test")
+}
+
+@Test func wirelessNamePermissionOnlyForHiddenConnectedNetworks() {
+  let hidden = WirelessLink(ssid: "<redacted>", signal: -44)
+  #expect(hidden.nameAction(enabled: true, ip: nil, authorization: .notDetermined) == .request)
+  #expect(hidden.nameAction(enabled: true, ip: nil, authorization: .denied) == .settings)
+  #expect(hidden.nameAction(enabled: true, ip: nil, authorization: .authorizedAlways) == nil)
+  #expect(hidden.nameAction(enabled: true, ip: nil, authorization: .restricted) == nil)
+  #expect(hidden.nameAction(enabled: true, ip: nil, authorization: nil) == nil)
+  #expect(hidden.nameAction(enabled: false, ip: nil, authorization: .notDetermined) == nil)
+  #expect(WirelessLink().nameAction(enabled: true, ip: nil, authorization: .notDetermined) == nil)
+  #expect(
+    WirelessLink(ssid: "").nameAction(enabled: true, ip: "local", authorization: .notDetermined)
+      == .request)
+  #expect(
+    WirelessLink(ssid: "Home").nameAction(enabled: true, ip: "local", authorization: .notDetermined)
+      == nil)
+}
+
+@Test func batteryHealthUsesSystemInformationAndSkipsAmbiguousReadings() {
+  func condition(_ health: String, cycles: Int) -> BatteryCondition {
+    BatteryCondition.parse("""
+      {"SPPowerDataType": [
+        {"_name": "spac_charger_information"},
+        {"_name": "spbattery_information", "sppower_battery_health_info": {
+          "sppower_battery_health": "\(health)", "sppower_battery_cycle_count": \(cycles)
+        }}
+      ]}
+      """)
+  }
+  let good = condition("Good", cycles: 68)
+  #expect(good.healthLabel == tr("Good", "Boa"))
+  #expect(good.cycles == 68)
+  let unknown = condition("Check Battery", cycles: 0)
+  #expect(unknown.healthLabel == nil)
+  #expect(unknown.cycles == 0)
+  #expect(condition("Unknown", cycles: -1).cycles == nil)
+  #expect(condition("Unknown", cycles: -1).healthLabel == nil)
+  #expect(condition("Service Recommended", cycles: 1).healthLabel != nil)
+  #expect(BatteryCondition.parse("{}").healthLabel == nil)
+  #expect(BatteryCondition.parse("invalid").cycles == nil)
 }

@@ -57,6 +57,7 @@ private func event(_ payload: String, diff: Bool = false) -> Data {
   let empty = try #require(context.makeImage())
   let transparent = CoverArt(empty)
   #expect(transparent.tint == nil)
+  #expect(transparent.hue == nil)
   #expect(transparent.image == nil)
 
   context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
@@ -64,6 +65,8 @@ private func event(_ payload: String, diff: Bool = false) -> Data {
   let image = try #require(context.makeImage())
   let visible = CoverArt(image)
   #expect(visible.image === image)
+  let hue = try #require(visible.hue)
+  #expect(hue < 0.01 || hue > 0.99)  // Red straddles the hue wraparound.
   let tint = try #require(visible.tint)
   #expect((tint.colorSpace?.name as String?) == (CGColorSpace.sRGB as String))
   let rgba = try #require(tint.components)
@@ -71,6 +74,11 @@ private func event(_ payload: String, diff: Bool = false) -> Data {
   #expect(rgba[0] > 0.7 && rgba[0] < 1)
   #expect(rgba[1] > 0 && rgba[1] < 0.3 && rgba[2] == rgba[1])
   #expect(rgba[3] == 1)
+
+  context.setFillColor(gray: 0.6, alpha: 1)
+  context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+  let monochrome = try #require(context.makeImage())
+  #expect(CoverArt(monochrome).hue == nil)
 }
 
 @Test func musicFeedScopesLateArtworkAndTintToTheCurrentTitle() throws {

@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Darwin
 import Foundation
@@ -25,10 +26,17 @@ enum MusicAction: String, Sendable {
 struct CoverArt: Sendable {
   let image: CGImage?
   let tint: CGColor?
+  let hue: CGFloat?
 
   init(_ image: CGImage) {
     tint = Self.sample(image)
-    // Cache even transparent thumbnails, but show the note instead of a blank sleeve.
+    // Keep the configured accent for monochrome covers.
+    if let tint, let color = NSColor(cgColor: tint), color.saturationComponent > 0.06 {
+      hue = color.hueComponent
+    } else {
+      hue = nil
+    }
+    // Cache even transparent thumbnails, but show the note instead of a blank cover.
     self.image = tint == nil ? nil : image
   }
 

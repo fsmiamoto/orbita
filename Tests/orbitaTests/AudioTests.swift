@@ -9,7 +9,7 @@ private let phones = AudioOutput(id: 2, uid: "two", name: "Headphones")
 private func snapshot(_ output: AudioOutput) -> AudioSnapshot {
   AudioSnapshot(
     device: output.id, output: output.name, adjustable: true,
-    volume: output == speakers ? 75 : 23, muted: false, uid: output.uid)
+    volume: output == speakers ? 75 : 23, muted: false, uid: output.uid, canMute: true)
 }
 
 private final class FakeAudio: AudioRouting {
@@ -17,12 +17,20 @@ private final class FakeAudio: AudioRouting {
     var routes = AudioRoutes(input: "Mic", outputs: [speakers, phones])
     var actual = snapshot(speakers)
     var writes: [UInt32] = []
+    var muteWrites: [Bool] = []
     var accepted = true
     var readback: AudioSnapshot?
   }
   let state = Mutex(State())
   func current() -> AudioSnapshot { state.withLock { $0.actual } }
   func routes() -> AudioRoutes { state.withLock { $0.routes } }
+  func setMuted(_ muted: Bool, on id: UInt32) -> Bool {
+    state.withLock {
+      $0.muteWrites.append(muted)
+      if $0.accepted && id == $0.actual.device { $0.actual.muted = muted }
+      return $0.accepted
+    }
+  }
   func setDefault(_ id: UInt32) -> Bool {
     state.withLock {
       $0.writes.append(id)
@@ -84,4 +92,34 @@ private final class FakeAudio: AudioRouting {
   #expect(await samples.selectOutput(phones) == false)
   #expect(samples.device == nil && samples.volume == nil && !samples.switchingOutput)
   #expect(hardware.writes == [phones.id, phones.id])
+}
+
+@Test @MainActor func mutePreservesVolumeAndRequiresConfirmation() async {
+  let hardware = FakeAudio()
+  let samples = Samples(routing: hardware)
+  let old = hardware.current()
+  samples.recordAudio(old, revision: 0)
+  #expect(await samples.setMuted(true, for: speakers.id, uid: speakers.uid))
+  samples.recordAudio(old, revision: 0)
+  #expect(samples.muted == true && samples.volume == 75)
+  hardware.state.withLock { $0.accepted = false }
+  #expect(await samples.setMuted(false, for: speakers.id, uid: speakers.uid) == false)
+  #expect(samples.muted == true)
+  hardware.state.withLock { $0.accepted = true }
+  #expect(await samples.setMuted(false, for: speakers.id, uid: speakers.uid))
+  #expect(samples.muted == false && samples.volume == 75)
+}
+
+@Test @MainActor func muteRejectsStaleAndReadOnlyDevices() async {
+  let hardware = FakeAudio()
+  let samples = Samples(routing: hardware)
+  let replacement = AudioSnapshot(
+    device: speakers.id, muted: false, uid: "replacement", canMute: true)
+  let fixed = AudioSnapshot(device: speakers.id, muted: false, uid: speakers.uid)
+  for next in [snapshot(phones), replacement, fixed] {
+    samples.recordAudio(snapshot(speakers), revision: samples.request)
+    hardware.state.withLock { $0.actual = next }
+    #expect(await samples.setMuted(true, for: speakers.id, uid: speakers.uid) == false)
+  }
+  #expect(hardware.state.withLock { $0.muteWrites }.isEmpty)
 }

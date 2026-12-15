@@ -26,7 +26,7 @@ import Testing
 
 @Test @MainActor func unavailableSamplesLeaveGaps() {
   let samples = Samples { _ in Issue.record("Unexpected volume write") }
-  #expect(samples.network == nil && samples.wifi == nil && samples.ip == nil)
+  #expect(samples.wifi == nil && samples.ip == nil)
   #expect(samples.battery == nil && samples.power == nil)
   #expect(!samples.isCharging)
   #expect(samples.output == nil && samples.volume == nil && samples.muted == nil)

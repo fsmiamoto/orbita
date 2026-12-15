@@ -1,6 +1,9 @@
 import SwiftUI
 
-private let noMotion = OrbitaConfig.current.reduceMotion
+extension EnvironmentValues {
+  var orbitaReduceMotion: Bool { accessibilityReduceMotion || OrbitaConfig.current.reduceMotion }
+}
+
 @MainActor let customSVGs = LocalSVG.load(OrbitaConfig.current.svgs)
 let customSymbols = symbols(OrbitaConfig.current.symbols)
 func symbols(_ icons: [String: String]) -> [String: String] {
@@ -30,8 +33,7 @@ struct Touch: ButtonStyle {
   @Environment(\.barColors) private var palette
   var hover: ((Bool) -> Void)?
   @State private var over = false
-  @Environment(\.accessibilityReduceMotion) var systemReduce
-  private var reduce: Bool { systemReduce || noMotion }
+  @Environment(\.orbitaReduceMotion) private var reduce
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .background(
@@ -92,8 +94,7 @@ struct Rail: View {
   let drawer: Drawer
   let select: (String) -> Void
   @StateObject private var clock = RailClock()
-  @Environment(\.accessibilityReduceMotion) private var systemReduce
-  private var reduce: Bool { systemReduce || noMotion }
+  @Environment(\.orbitaReduceMotion) private var reduce
 
   var body: some View {
     rail(clock.frame ?? Glide.Frame(center: map.target))
@@ -162,14 +163,17 @@ struct Island: View {
     rail + gap + Widget.total + 26
   }
   var map: MapState { spaces.map }
-  @Environment(\.accessibilityReduceMotion) var systemReduce
-  private var reduce: Bool { systemReduce || noMotion }
+  @Environment(\.orbitaReduceMotion) private var reduce
   var body: some View {
     let state = drawer.state
     let duration = state.item == .widget(.music) ? 0.14 : 0.235
     // Finish dismissal before Drawer shrinks the panel at 250 ms.
     let transition: Animation = state == .compact
       ? .easeOut(duration: 0.18) : .spring(duration: duration, bounce: 0)
+    let reveal = AnyTransition.asymmetric(
+      insertion: .opacity.combined(with: .offset(y: -7))
+        .combined(with: .scale(scale: 0.975, anchor: .top)),
+      removal: .opacity.animation(.easeOut(duration: 0.09)))
     VStack(spacing: 0) {
       IslandBar(height: height, gap: gap, map: map, spaces: spaces, drawer: drawer,
         samples: samples, devin: devin, music: music)
@@ -178,7 +182,8 @@ struct Island: View {
           detail(item, pinned: state.pinned)
             .padding(.horizontal, 24).frame(maxWidth: .infinity).frame(height: state.height)
             .overlay(alignment: .top) { Divider().padding(.horizontal, 20) }
-            .allowsHitTesting(state.pinned).id(state).transition(.opacity)
+            .allowsHitTesting(state.pinned).id(state)
+            .transition(reduce ? .identity : reveal)
         }
       }.frame(maxWidth: .infinity).frame(height: state.height, alignment: .top).clipped()
     }.foregroundStyle(palette.foreground)

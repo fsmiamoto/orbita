@@ -36,6 +36,18 @@ private func bots(_ ids: [String], name: String = "Review bot", preview: String 
   #expect(snapshot.command(for: "../sessions") == nil)
 }
 
+@Test func devinKeepsTheSamePreviewAcrossReorderingAndFallsBackWhenRead() throws {
+  let selected = String(repeating: "a", count: 32)
+  let initial = try #require(DevinSnapshot.decode(try bots([botID, selected])))
+  #expect(initial.previewIndex(for: nil) == 0)
+  #expect(initial.previewIndex(for: selected) == 1)
+  let reordered = try #require(DevinSnapshot.decode(try bots([selected, botID])))
+  #expect(reordered.previewIndex(for: selected) == 0)
+  let remaining = try #require(DevinSnapshot.decode(try bots([botID])))
+  #expect(remaining.previewIndex(for: selected) == 0)
+  #expect(DevinSnapshot(bots: []).previewIndex(for: selected) == nil)
+}
+
 @Test func devinRejectsInvalidCardsAndLimitsPreviewSize() throws {
   for id in ["", "123", String(repeating: "g", count: 32), botID + "/"] {
     #expect(DevinSnapshot.decode(try bots([id])) == nil)

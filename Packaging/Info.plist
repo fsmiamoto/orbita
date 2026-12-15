@@ -22,6 +22,10 @@
   <string>15.0</string>
   <key>NSBluetoothAlwaysUsageDescription</key>
   <string>Orbita uses Bluetooth to connect or disconnect a paired device when you select it.</string>
+  <key>NSLocationUsageDescription</key>
+  <string>Orbita needs location access to show the name of your current Wi-Fi network. It does not track your location.</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>Orbita needs location access to show the name of your current Wi-Fi network. It does not track your location.</string>
   <key>LSUIElement</key>
   <true/>
 </dict>

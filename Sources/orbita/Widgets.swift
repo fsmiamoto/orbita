@@ -43,38 +43,6 @@ enum Widget: String, CaseIterable {
   }
 }
 
-struct Trace: View {
-  let history: [Int?]
-  let color: Color
-  var body: some View {
-    Canvas { context, size in
-      var line = Path()
-      var connected = false
-      for (index, sample) in history.enumerated() {
-        guard let sample else {
-          connected = false
-          continue
-        }
-        let point = CGPoint(
-          x: size.width * CGFloat(40 - history.count + index) / 39,
-          y: 2 + (size.height - 4) * (1 - CGFloat(sample) / 100))
-        if connected { line.addLine(to: point) } else { line.move(to: point) }
-        connected = true
-        if index == history.count - 1 {
-          context.fill(
-            Path(ellipseIn: CGRect(x: point.x - 2, y: point.y - 2, width: 4, height: 4)),
-            with: .color(color))
-        }
-      }
-      context.stroke(
-        line, with: .color(color),
-        style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
-    }.overlay {
-      if history.last.flatMap({ $0 }) == nil { Text("—").foregroundStyle(.secondary) }
-    }
-  }
-}
-
 struct Widgets: View {
   @ObservedObject var data: Samples
   let drawer: Drawer
@@ -90,6 +58,7 @@ struct Widgets: View {
 }
 
 private struct WidgetRow: View {
+  @Namespace private var focus
   @Environment(\.barColors) private var palette
   let data: Samples
   let drawer: Drawer
@@ -108,7 +77,7 @@ private struct WidgetRow: View {
     HStack(spacing: 0) {
       ForEach(Widget.visible, id: \.self) { item in
         slot(item)
-          .modifier(SlotTint(item: item, drawer: drawer))
+          .modifier(SlotTint(item: item, drawer: drawer, focus: focus))
           .buttonStyle(Touch { drawer.hover(.widget(item), $0) })
       }
     }.font(.system(size: 16, weight: .medium))
@@ -176,7 +145,21 @@ private struct SlotTint: ViewModifier {
   let item: Widget
   @ObservedObject var drawer: Drawer
 
+  let focus: Namespace.ID
+  @Environment(\.orbitaReduceMotion) private var reduce
+
   func body(content: Content) -> some View {
-    content.foregroundStyle(drawer.state.item == .widget(item) ? palette.accent : palette.foreground)
+    let selected = drawer.state.item == .widget(item)
+    content.foregroundStyle(selected ? palette.accent : palette.foreground)
+      .background(alignment: .bottom) {
+        if selected {
+          Capsule().fill(palette.accent)
+            .frame(width: drawer.state.pinned ? 18 : 9, height: 2)
+            .matchedGeometryEffect(id: "selection", in: focus)
+            .transition(.scale(scale: 0.4).combined(with: .opacity))
+            .allowsHitTesting(false)
+        }
+      }
+      .animation(reduce ? nil : .spring(duration: 0.22, bounce: 0.12), value: drawer.state)
   }
 }
