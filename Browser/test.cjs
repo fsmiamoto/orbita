@@ -200,3 +200,54 @@ test('Devin and music keep separate connections and route only matching commands
   player.onDisconnect.fire()
   assert.equal(hosts.size, 0)
 })
+
+test('YouTube Music publishes and selects up to twelve upcoming tracks', () => {
+  const messages = []
+  let sendCommand, selectedRow
+  const rows = Array.from({ length: 17 }, (_, index) => ({
+    hasAttribute: name => name === 'selected' && index === 0,
+    querySelector(selector) {
+      if (selector === 'img') return { src: `https://i.ytimg.com/vi/${index}/hqdefault.jpg` }
+      if (selector === '.song-title') return { textContent: `Queue ${index}` }
+      if (selector === '.byline') return { textContent: `Artist ${index}` }
+      if (selector === '#play-button') return { click: () => { selectedRow = index } }
+      return null
+    }
+  }))
+  const video = {
+    currentSrc: 'https://example.test/current', paused: false, ended: false,
+    currentTime: 3, duration: 100, closest: () => null
+  }
+  const playerBar = { querySelector: () => null }
+  const document = {
+    querySelector(selector) {
+      if (selector === 'ytmusic-player-bar, ytmusic-miniplayer') return playerBar
+      if (selector === 'video.html5-main-video') return video
+      if (selector === 'ytmusic-player-queue') return {}
+      return null
+    },
+    querySelectorAll: () => rows,
+    addEventListener() {}
+  }
+  const port = {
+    onMessage: { addListener: fn => { sendCommand = fn } },
+    onDisconnect: { addListener() {} },
+    postMessage: state => messages.push(state)
+  }
+  runInNewContext(readFileSync(join(__dirname, 'Orbita', 'player.js'), 'utf8'), {
+    document, chrome: { runtime: { id: 'fixture', connect: () => port } },
+    crypto: { randomUUID: () => 'queue-token' },
+    MutationObserver: class { disconnect() {} observe() {} },
+    setTimeout, clearTimeout
+  })
+  const state = messages.at(-1)
+  assert.equal(state.queue.length, 12)
+  assert.equal(state.queue[0].title, 'Queue 1')
+  assert.equal(state.queue.at(-1).title, 'Queue 12')
+  sendCommand({ action: 'select', token: 'stale', value: 11 })
+  sendCommand({ action: 'select', token: state.token, value: 12 })
+  sendCommand({ action: 'select', token: state.token, value: -1 })
+  assert.equal(selectedRow, undefined)
+  sendCommand({ action: 'select', token: state.token, value: 11 })
+  assert.equal(selectedRow, 12)
+})

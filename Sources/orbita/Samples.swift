@@ -44,6 +44,7 @@ protocol AudioRouting: Sendable {
   func routes() -> AudioRoutes
   func current() -> AudioSnapshot
   func setDefault(_ id: AudioObjectID) -> Bool
+  func setMuted(_ muted: Bool, on id: AudioObjectID) -> Bool
 }
 
 struct AudioSnapshot: Sendable {
@@ -53,6 +54,8 @@ struct AudioSnapshot: Sendable {
   var volume: Int?
   var muted: Bool?
   var uid: String?
+  var canMute = false
+  var transport: UInt32?
 }
 
 @MainActor final class Samples: ObservableObject {
@@ -60,17 +63,21 @@ struct AudioSnapshot: Sendable {
   @Published private(set) var gpu: Int?
   @Published private(set) var ram: Int?
   @Published private(set) var history: [Int?] = []
+  private(set) var historyTimes: [TimeInterval?] = []
   @Published private(set) var severity: Severity = .normal
   @Published private(set) var battery: Int?
   @Published private(set) var isCharging = false
   @Published private(set) var power: String?
-  @Published private(set) var network: String?
   @Published private(set) var ip: String?
   @Published private(set) var wifi: Bool?
+  private var wifiInterface: String?
+  private(set) var traffic = Traffic()
   @Published private var audio = AudioSnapshot()
   var output: String? { audio.output }
   var volume: Int? { audio.volume }
   var muted: Bool? { audio.muted }
+  var canMute: Bool { audio.canMute && muted != nil && audio.uid?.isEmpty == false }
+  var transport: UInt32? { audio.transport }
   var device: AudioObjectID? { audio.device }
   var outputUID: String? { audio.uid }
   var adjustable: Bool { audio.adjustable && audio.uid?.isEmpty == false }
@@ -79,13 +86,16 @@ struct AudioSnapshot: Sendable {
   private var monitor = LoadMonitor()
   private let writeVolume: ((Int) -> Void)?
   private let routing: any AudioRouting
-  @Published private(set) var switchingOutput = false
+  private enum AudioChange { case route, mute }
+  @Published private var change: AudioChange?
+  var switchingOutput: Bool { change == .route }
+  var changingAudio: Bool { change != nil }
   private var routeRevision = 0
   private let hardwareQueue = DispatchQueue(label: "orbita.volume")
   private(set) var request = 0
 
   func recordAudio(_ snapshot: AudioSnapshot, revision: Int) {
-    guard !switchingOutput, revision >= routeRevision else { return }
+    guard !changingAudio, revision >= routeRevision else { return }
     var next = snapshot
     if revision != request {
       next.volume = device == snapshot.device && outputUID == snapshot.uid ? volume : nil
@@ -109,39 +119,62 @@ struct AudioSnapshot: Sendable {
   }
 
   func selectOutput(_ target: AudioOutput) async -> Bool {
-    guard !Task.isCancelled, !switchingOutput, !isCurrent(target) else { return false }
-    switchingOutput = true
+    guard !isCurrent(target) else { return false }
+    return await updateOutput(.route) { routing, actual in
+      actual.device != target.id && routing.setDefault(target.id)
+    } available: { routing in
+      routing.routes().outputs.contains(target)
+    } confirmed: { actual in
+      actual.device == target.id && actual.uid == target.uid
+    }
+  }
+
+  func setMuted(_ muted: Bool, for id: AudioObjectID, uid: String) async -> Bool {
+    guard device == id, outputUID == uid, canMute, self.muted != muted else { return false }
+    return await updateOutput(.mute) { routing, actual in
+      actual.canMute && actual.muted == !muted && routing.setMuted(muted, on: id)
+    } confirmed: { actual in
+      actual.device == id && actual.uid == uid && actual.muted == muted
+    }
+  }
+
+  private func updateOutput(
+    _ kind: AudioChange,
+    write: @escaping @Sendable (any AudioRouting, AudioSnapshot) -> Bool,
+    available: @escaping @Sendable (any AudioRouting) -> Bool = { _ in true },
+    confirmed: @escaping @Sendable (AudioSnapshot) -> Bool
+  ) async -> Bool {
+    guard !Task.isCancelled, !changingAudio else { return false }
+    change = kind
     request += 1
-    let confirmed: AudioSnapshot = await withCheckedContinuation { reply in
+    let result: AudioSnapshot = await withCheckedContinuation { reply in
       hardwareQueue.async { [routing, audio] in
         // IDs can be reused after a disconnect. Validate both the row and the source route.
-        let available = routing.routes().outputs.contains(target)
+        let valid = available(routing)
         var actual = routing.current()
-        if available, actual.device == audio.device, actual.uid == audio.uid,
-          actual.device != target.id, routing.setDefault(target.id)
-        {
-          // HAL may acknowledge the write before publishing the new default.
+        if valid, actual.device == audio.device, actual.uid == audio.uid, write(routing, actual) {
+          // HAL may acknowledge the write before publishing the new state.
           for attempt in 0..<5 {
             if attempt > 0 { Thread.sleep(forTimeInterval: 0.08) }
             actual = routing.current()
-            if actual.device == target.id && actual.uid == target.uid { break }
+            if confirmed(actual) { break }
           }
-        } else if available {
+        } else if valid {
           actual = routing.current()
         }
         reply.resume(returning: actual)
       }
     }
-    // Discard polls started before or during the switch, including old volume callbacks.
+    // Discard polls started before or during the change, including old volume callbacks.
     request += 1
     routeRevision = request
-    audio = confirmed
-    switchingOutput = false
-    return isCurrent(target)
+    audio = result
+    change = nil
+    return confirmed(result)
   }
 
   func setVolume(_ percent: Int, for original: AudioObjectID, uid: String) {
-    guard !switchingOutput, original == device, uid == outputUID, adjustable else { return }
+    guard !changingAudio, original == device, uid == outputUID, adjustable else { return }
     let level = min(100, max(0, percent))
     if let writeVolume {
       request += 1
@@ -168,7 +201,8 @@ struct AudioSnapshot: Sendable {
     Task { [weak self] in
       while !Task.isCancelled, self != nil {
         let next = ContinuousClock.now + .seconds(1)
-        let sample = await reader.read()
+        let sample = await reader.read(interface: self?.wifiInterface)
+        self?.traffic.record(sample.counters)
         self?.record(
           cpu: sample.cpu, gpu: sample.gpu, ram: sample.ram,
           pressure: sample.pressure, at: sample.time)
@@ -182,8 +216,8 @@ struct AudioSnapshot: Sendable {
         self?.battery = info.battery
         self?.isCharging = info.isCharging
         self?.power = info.power
-        self?.network = info.network
         self?.wifi = info.wifi
+        self?.wifiInterface = info.wifiInterface
         self?.ip = info.ip
         if let revision { self?.recordAudio(info.audio, revision: revision) }
         try? await Task.sleep(for: .seconds(3))
@@ -191,14 +225,15 @@ struct AudioSnapshot: Sendable {
     }
   }
 
-  private var lastSample: TimeInterval?
   func record(cpu: Int?, gpu: Int?, ram: Int?, pressure: Bool, at time: TimeInterval) {
     self.cpu = cpu
     self.gpu = gpu
     self.ram = ram
-    if let lastSample, time - lastSample > 2.5 { history.append(nil) }
-    lastSample = time
-    history = Array(history.suffix(39)) + [cpu]
+    let lastSample = historyTimes.last ?? nil
+    let gap = lastSample.map { time - $0 > 2.5 } ?? false
+    let keep = 40 - (gap ? 2 : 1)
+    historyTimes = Array(historyTimes.suffix(keep)) + (gap ? [nil, time] : [time])
+    history = Array(history.suffix(keep)) + (gap ? [nil, cpu] : [cpu])
     severity = monitor.update(cpu: cpu, gpu: gpu, pressure: pressure, at: time)
   }
 }
@@ -207,7 +242,9 @@ private actor Reader {
   private typealias Ticks = (UInt32, UInt32, UInt32, UInt32)
   private var previous: Ticks?
 
-  func read() -> (cpu: Int?, gpu: Int?, ram: Int?, pressure: Bool, time: TimeInterval) {
+  func read(interface: String?) -> (
+    cpu: Int?, gpu: Int?, ram: Int?, pressure: Bool, time: TimeInterval, counters: Traffic.Counters?
+  ) {
     let host = mach_host_self()
     defer { mach_port_deallocate(mach_task_self_, host) }
     var pressure: Int32 = 0
@@ -215,7 +252,9 @@ private actor Reader {
     let critical =
       sysctlbyname("kern.memorystatus_vm_pressure_level", &pressure, &size, nil, 0) == 0
       && pressure == 4
-    return (cpu(host), gpu(), ram(host), critical, ProcessInfo.processInfo.systemUptime)
+    // Darwin’s monotonic clock includes sleep, unlike systemUptime.
+    let time = Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9
+    return (cpu(host), gpu(), ram(host), critical, time, interface.flatMap(Traffic.Counters.read))
   }
 
   private func cpu(_ host: host_t) -> Int? {
@@ -285,8 +324,8 @@ private struct Details: Sendable {
   var battery: Int?
   var isCharging = false
   var power: String?
-  var network: String?
   var wifi: Bool?
+  var wifiInterface: String?
   var ip: String?
   var audio = AudioSnapshot()
 
@@ -294,11 +333,8 @@ private struct Details: Sendable {
     readBattery()
     if let interface = CWWiFiClient.shared().interface() {
       wifi = interface.powerOn()
-      // No location request, scan or fallback to privileged SSID sources.
-      if wifi == true, let name = interface.ssid(), !name.isEmpty, name != "<redacted>" {
-        network = name
-      }
-      if wifi == true, let name = interface.interfaceName,
+      wifiInterface = wifi == true ? interface.interfaceName : nil
+      if let name = wifiInterface,
         let store = SCDynamicStoreCreate(nil, "orbita" as CFString, nil, nil),
         let state = SCDynamicStoreCopyValue(
           store, "State:/Network/Interface/\(name)/IPv4" as CFString) as? [String: Any]
@@ -349,11 +385,15 @@ private struct Details: Sendable {
 private struct Audio: AudioRouting {
   func current() -> AudioSnapshot {
     guard let device = Self.defaultOutput() else { return AudioSnapshot() }
-    let flag: UInt32? = Self.read(device, Self.address(kAudioDevicePropertyMute), initial: 0)
+    let mute = Self.address(kAudioDevicePropertyMute)
+    let flag: UInt32? = Self.read(device, mute, initial: 0)
+    let transport = Self.address(kAudioDevicePropertyTransportType, scope: kAudioObjectPropertyScopeGlobal)
     return AudioSnapshot(
       device: device, output: Self.name(device), adjustable: Self.adjustable(device),
       volume: Self.volume(device), muted: flag.map { $0 != 0 },
-      uid: Self.name(device, selector: kAudioDevicePropertyDeviceUID))
+      uid: Self.name(device, selector: kAudioDevicePropertyDeviceUID),
+      canMute: flag != nil && Self.writable(device, mute),
+      transport: Self.read(device, transport, initial: 0))
   }
 
   func routes() -> AudioRoutes {
@@ -394,6 +434,13 @@ private struct Audio: AudioRouting {
     return AudioObjectSetPropertyData(
       AudioObjectID(kAudioObjectSystemObject), &property, 0, nil,
       UInt32(MemoryLayout.size(ofValue: target)), &target) == noErr
+  }
+
+  func setMuted(_ muted: Bool, on id: AudioObjectID) -> Bool {
+    var property = Self.address(kAudioDevicePropertyMute)
+    var flag: UInt32 = muted ? 1 : 0
+    return AudioObjectSetPropertyData(
+      id, &property, 0, nil, UInt32(MemoryLayout.size(ofValue: flag)), &flag) == noErr
   }
 
   static func address(
@@ -449,7 +496,11 @@ private struct Audio: AudioRouting {
   }
 
   static func adjustable(_ device: AudioObjectID) -> Bool {
-    var property = volumeAddress
+    writable(device, volumeAddress)
+  }
+
+  static func writable(_ device: AudioObjectID, _ address: AudioObjectPropertyAddress) -> Bool {
+    var property = address
     var writable = DarwinBoolean(false)
     return AudioObjectIsPropertySettable(device, &property, &writable) == noErr
       && writable.boolValue

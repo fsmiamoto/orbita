@@ -13,6 +13,9 @@ function track(row) {
   }
 }
 
+// Keep queue messages and thumbnail downloads bounded.
+const queueLimit = 12
+
 // A command belongs to exactly one document, track and upcoming queue.
 // Read again before accepting a click, even if a DOM update hasn't flushed yet.
 let identity, token
@@ -26,7 +29,7 @@ function read() {
     return { state: { current: null } }
   }
 
-  const upcoming = rows.slice(index + 1, index + 4)
+  const upcoming = rows.slice(index + 1, index + 1 + queueLimit)
   const queue = upcoming.map(track)
   const key = JSON.stringify([media.currentSrc, index, current, queue])
   if (key !== identity) {

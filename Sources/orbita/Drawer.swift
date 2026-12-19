@@ -19,6 +19,7 @@ enum Surface: Hashable {
     var pinned: Bool { if case .pinned = self { true } else { false } }
     var height: CGFloat { pinned ? 174 : item == nil ? 0 : 44 }
   }
+  let clock = ClockSession()
   @Published private(set) var state = State.compact
   private(set) var reserved: CGFloat = 0
   var resize: () -> Void = {}

@@ -164,12 +164,13 @@ import Testing
   #expect(LocalSVG.load(override.svgs).isEmpty)
 }
 
-@Test func devinWidgetConfig() throws {
+@Test func widgetConfig() throws {
   let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
   try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
   defer { try? FileManager.default.removeItem(at: directory) }
   let file = directory.appendingPathComponent("config.toml")
-  #expect(OrbitaConfig(directory: directory).devinEnabled)
+  let defaults = OrbitaConfig(directory: directory)
+  #expect(defaults.devinEnabled && defaults.bluetoothEnabled)
   for (settings, enabled) in [
     ("[widgets]\ndevin = false # keep music", false),
     ("[widgets]\ndevin = true", true),
@@ -179,7 +180,11 @@ import Testing
   ] {
     try settings.write(to: file, atomically: true, encoding: .utf8)
     let config = OrbitaConfig(directory: directory)
-    #expect(config.devinEnabled == enabled)
+    #expect(config.devinEnabled == enabled && config.bluetoothEnabled)
+    try settings.replacingOccurrences(of: "devin", with: "bluetooth").write(
+      to: file, atomically: true, encoding: .utf8)
+    let other = OrbitaConfig(directory: directory)
+    #expect(other.bluetoothEnabled == enabled && other.devinEnabled)
   }
 }
 

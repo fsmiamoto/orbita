@@ -15,11 +15,17 @@
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.9.1</string>
+  <string>0.12.0</string>
   <key>CFBundleVersion</key>
-  <string>10</string>
+  <string>13</string>
   <key>LSMinimumSystemVersion</key>
   <string>15.0</string>
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>Orbita uses Bluetooth to connect or disconnect a paired device when you select it.</string>
+  <key>NSLocationUsageDescription</key>
+  <string>Orbita needs location access to show the name of your current Wi-Fi network. It does not track your location.</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>Orbita needs location access to show the name of your current Wi-Fi network. It does not track your location.</string>
   <key>LSUIElement</key>
   <true/>
 </dict>

@@ -1,12 +1,11 @@
 import Combine
+import CoreLocation
 import CoreWLAN
 import Darwin
-import IOKit
 import IOKit.ps
 import SwiftUI
 
-// Only charge history needs to outlive the menu. Bucket existing Samples readings by
-// minute, leaving gaps (including sleep) rather than inventing earlier charge levels.
+// Bucket existing Samples readings by minute, leaving gaps including sleep.
 struct ChargeHistory {
   private(set) var levels: [Int?] = []
   private var last: Int?
@@ -29,6 +28,14 @@ struct ChargeHistory {
 @MainActor final class Metrics: ObservableObject {
   @Published private(set) var charge = ChargeHistory()
   private var subscription: AnyCancellable?
+
+  // The permission dialog can outlive the drawer. Bare executables have no usage description.
+  fileprivate lazy var location: CLLocationManager? = {
+    guard Bundle.main.object(forInfoDictionaryKey: "NSLocationUsageDescription") != nil,
+      Bundle.main.object(forInfoDictionaryKey: "NSLocationWhenInUseUsageDescription") != nil
+    else { return nil }
+    return CLLocationManager()
+  }()
 
   func start(data: Samples) {
     subscription = data.$battery.sink { [weak self] level in
@@ -107,13 +114,25 @@ struct Traffic: Sendable {
       else { return nil }
       return Self(
         index: index, received: header.ifm_data.ifi_ibytes,
-        sent: header.ifm_data.ifi_obytes, time: Date.now.timeIntervalSinceReferenceDate)
+        sent: header.ifm_data.ifi_obytes, time: Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9)
     }
   }
 
+  static let capacity = 40
+  struct Sample: Sendable {
+    let time: TimeInterval
+    let download: Double
+    let upload: Double
+  }
+
   private var previous: Counters?
-  private(set) var downloads: [Double] = []
-  private(set) var upload: Double?
+  private(set) var samples: [Sample] = []
+
+  // The newest reading is always in the rightmost column, even during warmup.
+  func sample(at column: Int) -> Sample? {
+    let index = column - (Self.capacity - samples.count)
+    return samples.indices.contains(index) ? samples[index] : nil
+  }
 
   mutating func record(_ next: Counters?) {
     defer { previous = next }
@@ -121,44 +140,119 @@ struct Traffic: Sendable {
       next.received >= old.received, next.sent >= old.sent,
       next.time > old.time, next.time - old.time <= 4
     else {
-      downloads = []
-      upload = nil
+      samples = []
       return
     }
     let factor = 8e-6 / (next.time - old.time)
-    downloads = Array(downloads.suffix(39)) + [Double(next.received - old.received) * factor]
-    upload = Double(next.sent - old.sent) * factor
+    if samples.count == Self.capacity { samples.removeFirst() }
+    samples.append(Sample(time: next.time, download: Double(next.received - old.received) * factor,
+      upload: Double(next.sent - old.sent) * factor))
   }
+}
 
-  var trace: [Int?] {
-    let peak = max(1, downloads.max() ?? 0)
-    return downloads.map { Int(($0 / peak * 100).rounded()) }
+private struct TrafficChart: View {
+  @Environment(\.barColors) private var palette
+  @Environment(\.orbitaReduceMotion) private var reduce
+  let traffic: Traffic
+  @Binding var column: Int?
+
+  var body: some View {
+    GeometryReader { frame in
+      let step = frame.size.width / CGFloat(Traffic.capacity)
+      // Slide one sample into place. Keep columns fixed while inspecting a reading.
+      let tick = reduce ? nil : traffic.samples.last?.time
+      Color.clear.keyframeAnimator(initialValue: 1.0, trigger: tick) {
+        [column, reduce, palette, traffic] _, phase in
+        let progress = column == nil && !reduce ? phase : 1
+        Canvas { context, size in
+          let middle = size.height * 0.58
+          let grid = StrokeStyle(lineWidth: 1, dash: [2, 3])
+          for column in [0, 9, 19, 29, 39] {
+            var line = Path()
+            let x = (CGFloat(column) + 0.5) * step
+            line.move(to: CGPoint(x: x, y: 0))
+            line.addLine(to: CGPoint(x: x, y: size.height))
+            context.stroke(line, with: .color(palette.overlay.opacity(0.12)), style: grid)
+          }
+
+          let peakDown = max(1, traffic.samples.map(\.download).max() ?? 0)
+          let peakUp = max(1, traffic.samples.map(\.upload).max() ?? 0)
+          var down = Path(), up = Path()
+          let radius = CGSize(width: min(2, step * 0.25), height: 2)
+          for (i, sample) in traffic.samples.enumerated() {
+            let last = i == traffic.samples.count - 1
+            let x = (CGFloat(Traffic.capacity - traffic.samples.count + i) + 1 - progress) * step
+            let scale = last ? progress : 1
+            let d = max(1.5, (middle - 2) * sample.download / peakDown * scale)
+            let u = max(1.5, (size.height - middle - 2) * sample.upload / peakUp * scale)
+            down.addRoundedRect(in: CGRect(x: x + step * 0.15, y: middle - d - 2,
+              width: step * 0.7, height: d), cornerSize: radius)
+            up.addRoundedRect(in: CGRect(x: x + step * 0.15, y: middle + 2,
+              width: step * 0.7, height: u), cornerSize: radius)
+          }
+          context.fill(down, with: .color(palette.graph))
+          context.fill(up, with: .color(palette.accent))
+          if let column, traffic.sample(at: column) != nil {
+            let mark = CGRect(x: CGFloat(column) * step, y: 0, width: step, height: size.height)
+            context.stroke(Path(mark), with: .color(palette.foreground), lineWidth: 1)
+          }
+        }.clipped()
+      } keyframes: { _ in
+        MoveKeyframe(0)
+        CubicKeyframe(1, duration: 0.23)
+      }.contentShape(Rectangle())
+        .onContinuousHover { phase in
+          switch phase {
+          case .active(let point):
+            column = min(Traffic.capacity - 1, max(0, Int(point.x / max(1, step))))
+          case .ended: column = nil
+          }
+        }
+    }.accessibilityHidden(true)
   }
 }
 
 struct WirelessLink: Sendable {
+  enum NameAction { case request, settings }
+
+  var ssid: String?
   var signal: Int?
   var speed: Int?
-  var counters: Traffic.Counters?
 
-  static func title(enabled: Bool?, network: String?, ip: String?) -> String {
+  private var network: String? {
+    guard let ssid, !ssid.isEmpty, ssid != "<redacted>" else { return nil }
+    return ssid
+  }
+
+  private func connected(ip: String?) -> Bool {
+    ip != nil || signal != nil || speed != nil
+  }
+
+  func title(enabled: Bool?, ip: String?) -> String {
     if enabled == false { return tr("Off", "Desativado") }
-    if let network, !network.isEmpty, network != "<redacted>" { return network }
-    return ip == nil
-      ? tr("Unavailable", "Indisponível") : tr("Name unavailable", "Nome indisponível")
+    if let network { return network }
+    return connected(ip: ip)
+      ? tr("Name unavailable", "Nome indisponível") : tr("Unavailable", "Indisponível")
+  }
+
+  func nameAction(enabled: Bool?, ip: String?, authorization: CLAuthorizationStatus?) -> NameAction? {
+    guard enabled == true, network == nil, connected(ip: ip) else { return nil }
+    switch authorization {
+    case .notDetermined: return .request
+    case .denied: return .settings
+    default: return nil
+    }
   }
 
   static func read() -> Self {
-    guard let interface = CWWiFiClient.shared().interface(), interface.powerOn(),
-      let name = interface.interfaceName
+    guard let interface = CWWiFiClient.shared().interface(), interface.powerOn()
     else { return Self() }
     let signal = interface.rssiValue()
     let speed = interface.transmitRate()
-    let active = (-127 ... -1).contains(signal) || (0.01...100_000).contains(speed)
     return Self(
+      ssid: interface.ssid(),
       signal: (-127 ... -1).contains(signal) ? signal : nil,
-      speed: (0.01...100_000).contains(speed) ? Int(speed.rounded()) : nil,
-      counters: active ? Traffic.Counters.read(name) : nil)
+      speed: (0.01...100_000).contains(speed) ? Int(speed.rounded()) : nil)
   }
 }
 
@@ -171,37 +265,30 @@ struct BatteryCondition: Sendable {
     case kIOPSGoodValue: tr("Good", "Boa")
     case kIOPSFairValue: tr("Fair", "Regular")
     case kIOPSPoorValue: tr("Poor", "Ruim")
-    case kIOPSCheckBatteryValue: tr("Check Battery", "Verificar bateria")
     case kIOPSPermanentFailureValue: tr("Battery failure", "Falha na bateria")
     case "Service Recommended": tr("Service Recommended", "Manutenção recomendada")
-    default: health
+    default: nil
     }
   }
 
+  // IOPS can return "Check Battery" even when System Information reports "Good".
   static func read() -> Self {
-    guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
-      let list = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef]
-    else { return Self() }
-    for source in list {
-      guard
-        let data = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue()
-          as? [String: Any], data[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,
-        data[kIOPSIsPresentKey] as? Bool != false
-      else { continue }
-      var result = Self(health: data[kIOPSBatteryHealthKey] as? String)
-      let service = IOServiceGetMatchingService(
-        kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
-      guard service != 0 else { return result }
-      defer { IOObjectRelease(service) }
-      if let cycles = IORegistryEntryCreateCFProperty(
-        service, "CycleCount" as CFString,
-        kCFAllocatorDefault, 0)?.takeRetainedValue() as? Int, cycles >= 0
-      {
-        result.cycles = cycles
-      }
-      return result
+    guard let json = command("/usr/sbin/system_profiler", ["SPPowerDataType", "-json"]) else {
+      return Self()
     }
-    return Self()
+    return parse(json)
+  }
+
+  static func parse(_ json: String) -> Self {
+    guard let report = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+      let sources = report["SPPowerDataType"] as? [[String: Any]],
+      let battery = sources.first(where: { $0["_name"] as? String == "spbattery_information" }),
+      let info = battery["sppower_battery_health_info"] as? [String: Any]
+    else { return Self() }
+    let cycles = info["sppower_battery_cycle_count"] as? Int
+    return Self(
+      health: info["sppower_battery_health"] as? String,
+      cycles: cycles.flatMap { $0 >= 0 ? $0 : nil })
   }
 }
 
@@ -213,11 +300,13 @@ struct MetricsMenu: View {
   let pinned: Bool
   @State private var processes: [ProcessLoad.Row]?
   @State private var link = WirelessLink()
-  @State private var traffic = Traffic()
+  @Environment(\.orbitaReduceMotion) private var reduce
+  @State private var revealed = false
+  @State private var column: Int?
   @State private var condition = BatteryCondition()
 
   private var network: String {
-    WirelessLink.title(enabled: data.wifi, network: data.network, ip: data.ip)
+    link.title(enabled: data.wifi, ip: data.ip)
   }
   private func percent(_ n: Int?) -> String { n.map { "\($0)%" } ?? "—" }
   private func rate(_ n: Double?) -> String {
@@ -229,20 +318,17 @@ struct MetricsMenu: View {
   var body: some View {
     Group {
       if pinned {
-        HStack(spacing: 22) {
-          summary.frame(width: 238, alignment: .leading)
-          Divider().frame(height: 134)
-          details.frame(maxWidth: .infinity)
+        switch item {
+        case .wifi: wifiPanel
+        case .battery: batteryPanel
+        default: processesPanel
         }
       } else {
         HStack(spacing: 14) {
           Label(
             item.title,
-            systemImage: item == .system
-              ? "cpu"
-              : item == .wifi
-                ? "wifi"
-                : Widget.batterySymbol(level: data.battery ?? 75, isCharging: data.isCharging)
+            systemImage: item == .system ? "cpu" : item == .wifi ? "wifi"
+              : Widget.batterySymbol(level: data.battery ?? 75, isCharging: data.isCharging)
           )
           .foregroundStyle(palette.accent).fontWeight(.semibold).fixedSize()
           Spacer(minLength: 0)
@@ -261,7 +347,8 @@ struct MetricsMenu: View {
       }
     }
     .lineLimit(1).font(.system(size: 14, weight: .medium)).monospacedDigit()
-    .foregroundStyle(palette.foreground).padding(.horizontal, 10).frame(maxWidth: 530).frame(
+    .foregroundStyle(palette.foreground).padding(.horizontal, 10)
+    .frame(maxWidth: pinned && item != .system ? 752 : 530).frame(
       height: pinned ? 174 : 44
     )
     .task(id: item == .wifi || pinned ? item : nil) { await refresh() }
@@ -284,13 +371,11 @@ struct MetricsMenu: View {
         last = next
       }
     case .wifi:
-      traffic = Traffic()
       link = WirelessLink()
       while !Task.isCancelled {
         let next = await Task.detached(priority: .utility) { WirelessLink.read() }.value
         guard !Task.isCancelled else { return }
         link = next
-        traffic.record(next.counters)
         try? await Task.sleep(for: .seconds(1))
       }
     case .battery where pinned:
@@ -305,62 +390,163 @@ struct MetricsMenu: View {
     }
   }
 
-  private func headline(_ label: String, _ value: String, _ caption: String) -> some View {
-    VStack(alignment: .leading, spacing: 5) {
-      Text(label).foregroundStyle(palette.accent)
-      Text(value).font(.system(size: 26, weight: .semibold, design: .rounded))
-        .minimumScaleFactor(0.72).truncationMode(.middle)
-      Text(caption).foregroundStyle(palette.foreground.opacity(0.75))
+  private func headline(_ value: String) -> some View {
+    Text(value).font(.system(size: 26, weight: .semibold, design: .rounded))
+      .minimumScaleFactor(0.72).truncationMode(.middle).help(value)
+  }
+
+  private func networkButton(_ action: WirelessLink.NameAction) -> some View {
+    Button {
+      switch action {
+      case .request:
+        // The panel is nonactivating. Bring the app forward for the system prompt.
+        NSApp.activate()
+        metrics.location?.requestWhenInUseAuthorization()
+      case .settings:
+        let pane = "com.apple.settings.PrivacySecurity.extension?Privacy_LocationServices"
+        if let url = URL(string: "x-apple.systempreferences:\(pane)") {
+          NSWorkspace.shared.open(url)
+        }
+      }
+    } label: {
+      Label(
+        action == .request
+          ? tr("Show network name", "Mostrar rede")
+          : tr("Location Settings ↗", "Localização ↗"),
+        systemImage: "location"
+      )
+      .font(.system(size: 15, weight: .semibold, design: .rounded))
+      .minimumScaleFactor(0.76).foregroundStyle(palette.accent)
+      .padding(.horizontal, 7).frame(height: 31)
+      .background(palette.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+    }.buttonStyle(Touch())
+  }
+
+  private var wifiPanel: some View {
+    GeometryReader { frame in
+      let width = frame.size.width
+      let compact = width < 620
+      let enabled = data.wifi != false
+      let traffic = data.traffic
+      let signal = enabled ? link.signal : nil
+      HStack(spacing: compact ? 14 : 28) {
+        VStack(alignment: .leading, spacing: 5) {
+          Text("Wi-Fi · \(signal.map { "\($0) dBm" } ?? "—")").foregroundStyle(palette.accent)
+          if let action = link.nameAction(
+            enabled: data.wifi, ip: data.ip, authorization: metrics.location?.authorizationStatus)
+          {
+            networkButton(action)
+          } else {
+            headline(network)
+          }
+          Text(tr("Local IP", "IP local")).foregroundStyle(.secondary).padding(.top, 8)
+          Text(enabled ? data.ip ?? "—" : "—").fontWeight(.semibold)
+        }.frame(width: max(150, width * 0.28), alignment: .leading)
+        VStack(spacing: 8) {
+          let latest = traffic.samples.last
+          let reading = column.flatMap(traffic.sample(at:)) ?? latest
+          HStack(spacing: 4) {
+            Text("↓ \(rate(reading?.download))").foregroundStyle(palette.graph)
+            Spacer(minLength: 0)
+            Text("↑ \(rate(reading?.upload))").foregroundStyle(palette.accent)
+          }.font(.system(size: compact ? 13 : 15, weight: .semibold, design: .rounded))
+            .minimumScaleFactor(0.72)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Download \(rate(reading?.download)), Upload \(rate(reading?.upload))")
+          TrafficChart(traffic: enabled ? traffic : Traffic(), column: $column)
+            .frame(height: 86).overlay {
+              if !enabled || latest == nil {
+                Text(enabled && (signal != nil || data.ip != nil)
+                  ? tr("Sampling…", "Coletando…") : "—").foregroundStyle(.secondary)
+              }
+            }
+          HStack {
+            if enabled, let latest, let first = traffic.sample(at: 0) {
+              Text("−\(Int((latest.time - first.time).rounded())) s")
+            }
+            Spacer()
+            if enabled, let latest, let reading, latest.time > reading.time {
+              Text("−\(Int((latest.time - reading.time).rounded())) s")
+                .foregroundStyle(palette.foreground)
+              Spacer()
+            } else if enabled, !compact, let latest, let middle = traffic.sample(at: 19),
+              traffic.samples.count == Traffic.capacity
+            {
+              Text("−\(Int((latest.time - middle.time).rounded())) s")
+              Spacer()
+            }
+            Text(tr("Now", "Agora"))
+          }.font(.system(size: 11, weight: .medium, design: .monospaced)).foregroundStyle(.secondary)
+        }
+        VStack(alignment: .trailing, spacing: 5) {
+          Text(tr("Link speed", "Velocidade")).foregroundStyle(.secondary)
+          Text(enabled ? link.speed.map { "\($0) Mbps" } ?? "—" : "—").fontWeight(.semibold)
+          Button {
+            if let url = URL(string: "x-apple.systempreferences:com.apple.wifi-settings-extension") {
+              NSWorkspace.shared.open(url)
+            }
+          } label: {
+            Text(tr("Wi-Fi Settings ↗", "Ajustes de Wi-Fi ↗"))
+              .foregroundStyle(palette.accent).padding(.vertical, 4)
+          }.buttonStyle(Touch())
+        }.frame(width: compact ? 118 : 135, alignment: .trailing)
+      }.minimumScaleFactor(0.82).frame(height: frame.size.height)
     }
   }
 
-  private var summary: some View {
-    VStack(alignment: .leading, spacing: 13) {
-      switch item {
-      case .system:
-        headline(
-          tr("CPU · recent activity", "CPU · atividade recente"), percent(data.cpu),
-          "GPU  \(percent(data.gpu))    ·    RAM  \(percent(data.ram))")
-        Trace(history: data.history, color: palette.accent).frame(height: 48)
-      case .wifi:
-        let signal = data.wifi == false ? nil : link.signal
-        headline(
-          "Wi-Fi · \(signal.map { "\($0) dBm" } ?? "—")", network,
-          tr("Download · live", "Download · em tempo real"))
-        Trace(history: data.wifi == false ? [] : traffic.trace, color: palette.graph).frame(
-          height: 48)
-      case .battery:
-        headline(
-          tr("Battery", "Bateria"), percent(data.battery),
-          data.battery == nil
+  private var batteryPanel: some View {
+    let parts = data.power?.components(separatedBy: " · ") ?? []
+    return GeometryReader { frame in
+      let width = frame.size.width
+      let compact = width < 620
+      HStack(spacing: compact ? 14 : 32) {
+        let show = revealed || reduce
+        ChargeDial(level: Double(data.battery ?? 0) * (show ? 1 : 0))
+          .animation(reduce ? nil : .easeOut(duration: 0.44), value: show)
+          .aspectRatio(1, contentMode: .fit).overlay {
+            Text(percent(data.battery)).font(.system(size: 32, weight: .semibold, design: .rounded))
+              .minimumScaleFactor(0.5).padding(.horizontal, 16)
+              .accessibilityLabel(Widget.battery.title).accessibilityValue(percent(data.battery))
+          }.frame(width: min(144, width * 0.2))
+        VStack(alignment: .leading, spacing: 7) {
+          headline(parts.first ?? Widget.battery.title)
+          Text(data.battery == nil
             ? tr("Charge unavailable", "Carga indisponível")
             : tr("Session · 1 min per bar", "Sessão · 1 min por barra"))
-        HStack(alignment: .bottom, spacing: 2) {
-          ForEach(0..<40, id: \.self) { i in
-            let levels = metrics.charge.levels
-            let index = i - (40 - levels.count)
-            let level = index >= 0 ? levels[index] : nil
-            Capsule().fill(level == nil ? Color.clear : palette.graph)
-              .frame(height: max(2, CGFloat(level ?? 0) * 0.48))
-          }
-        }.frame(height: 48, alignment: .bottom)
-      default: EmptyView()
-      }
-    }
+            .foregroundStyle(.secondary).minimumScaleFactor(0.75)
+          HStack(alignment: .bottom, spacing: compact ? 2 : 3) {
+            ForEach(0..<40, id: \.self) { i in
+              let levels = metrics.charge.levels
+              let index = i - (40 - levels.count)
+              let level = index >= 0 ? levels[index] : nil
+              Capsule().fill(level == nil
+                ? palette.overlay.opacity(0.17) : palette.graph.opacity(0.38 + 0.62 * Double(i) / 39))
+                .frame(height: max(2, CGFloat(level ?? 0) * 0.58))
+                .scaleEffect(y: show ? 1 : 0.06, anchor: .bottom)
+                .animation(reduce ? nil : .spring(duration: 0.27, bounce: 0.14)
+                  .delay(Double(max(0, index)) * 0.005), value: show)
+            }
+          }.frame(height: 58, alignment: .bottom).padding(.top, 6)
+        }
+        Divider().frame(height: 134)
+        VStack(spacing: 10) {
+          row(
+            data.isCharging
+              ? tr("Est. until full", "Até carga total") : tr("Est. remaining", "Tempo restante"),
+            parts.count > 1 ? parts[1] : nil)
+          if let health = condition.healthLabel { row(tr("Health", "Saúde"), health) }
+          if let cycles = condition.cycles { row(tr("Cycles", "Ciclos"), String(cycles)) }
+        }.frame(width: max(158, width * 0.33))
+      }.frame(height: frame.size.height)
+    }.frame(maxWidth: 724)
+      .onAppear { revealed = true }
   }
 
-  private func row(_ title: String, _ value: String?) -> some View {
-    HStack(spacing: 8) {
-      Text(title).truncationMode(.middle).foregroundStyle(palette.foreground.opacity(0.78))
-      Spacer(minLength: 0)
-      Text(value ?? "—").fontWeight(.semibold).minimumScaleFactor(0.82).layoutPriority(1)
-    }
-  }
-
-  private var details: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      switch item {
-      case .system:
+  private var processesPanel: some View {
+    HStack(spacing: 22) {
+      PulseHistory(data: data).frame(width: 238, alignment: .leading)
+      Divider().frame(height: 134)
+      VStack(alignment: .leading, spacing: 10) {
         HStack {
           Text(tr("Top CPU", "Mais CPU"))
           Spacer()
@@ -374,30 +560,39 @@ struct MetricsMenu: View {
           Text(processes == nil ? tr("Sampling…", "Coletando…") : tr("Unavailable", "Indisponível"))
             .foregroundStyle(.secondary)
         }
-      case .wifi:
-        row("↓ Download", rate(traffic.downloads.last))
-        row("↑ Upload", rate(traffic.upload))
-        row(tr("Local IP", "IP local"), data.wifi == false ? nil : data.ip)
-        row(tr("Link", "Conexão"), data.wifi == false ? nil : link.speed.map { "\($0) Mbps" })
-        Button {
-          if let url = URL(string: "x-apple.systempreferences:com.apple.wifi-settings-extension") {
-            NSWorkspace.shared.open(url)
-          }
-        } label: {
-          Text(tr("Wi-Fi Settings ↗", "Ajustes de Wi-Fi ↗")).foregroundStyle(palette.accent)
-            .padding(
-              .vertical, 4)
-        }.buttonStyle(Touch())
-      case .battery:
-        let parts = data.power?.components(separatedBy: " · ") ?? []
-        row(tr("Power", "Alimentação"), parts.first)
-        row(
-          data.isCharging
-            ? tr("Est. until full", "Até carga total") : tr("Est. remaining", "Tempo restante"),
-          parts.count > 1 ? parts[1] : nil)
-        row(tr("Health", "Saúde"), condition.healthLabel)
-        row(tr("Cycles", "Ciclos"), condition.cycles.map(String.init))
-      default: EmptyView()
+      }.frame(maxWidth: .infinity)
+    }
+  }
+
+  private func row(_ title: String, _ value: String?) -> some View {
+    HStack(spacing: 8) {
+      Text(title).truncationMode(.middle).foregroundStyle(palette.foreground.opacity(0.78))
+      Spacer(minLength: 0)
+      Text(value ?? "—").fontWeight(.semibold).minimumScaleFactor(0.82).layoutPriority(1)
+    }
+  }
+}
+
+private struct ChargeDial: View, Animatable {
+  @Environment(\.barColors) private var palette
+  nonisolated var level: Double
+  nonisolated var animatableData: Double {
+    get { level }
+    set { level = newValue }
+  }
+
+  var body: some View {
+    Canvas { context, size in
+      let radius = size.width / 2
+      context.translateBy(x: radius, y: radius)
+      var tick = Path()
+      tick.move(to: CGPoint(x: 0, y: -radius * 0.91))
+      tick.addLine(to: CGPoint(x: 0, y: -radius * 0.76))
+      for i in 0..<60 {
+        let lit = i < Int((level * 0.6).rounded())
+        context.stroke(tick, with: .color(lit ? palette.graph : palette.overlay.opacity(0.2)),
+          style: StrokeStyle(lineWidth: radius * 0.046, lineCap: .round))
+        context.rotate(by: .degrees(6))
       }
     }
   }
