@@ -166,7 +166,7 @@ private struct TrafficChart: View {
       let tick = reduce ? nil : traffic.samples.last?.time
       Color.clear.keyframeAnimator(initialValue: 1.0, trigger: tick) {
         [column, reduce, palette, traffic] _, phase in
-        let progress = column == nil && !reduce ? phase : 1
+        let progress = column == nil && !reduce ? CGFloat(phase) : 1
         Canvas { context, size in
           let middle = size.height * 0.58
           let grid = StrokeStyle(lineWidth: 1, dash: [2, 3])
@@ -186,10 +186,10 @@ private struct TrafficChart: View {
           for (i, sample) in traffic.samples.enumerated() {
             let last = i == traffic.samples.count - 1
             let slot = Traffic.capacity - traffic.samples.count + i + 1
-            let x = (CGFloat(slot) - CGFloat(progress)) * step
+            let x = (CGFloat(slot) - progress) * step
             let scale = last ? progress : 1
-            let d = max(1.5, (middle - 2) * sample.download / peakDown * scale)
-            let u = max(1.5, (size.height - middle - 2) * sample.upload / peakUp * scale)
+            let d = max(1.5, (middle - 2) * CGFloat(sample.download / peakDown) * scale)
+            let u = max(1.5, (size.height - middle - 2) * CGFloat(sample.upload / peakUp) * scale)
             down.addRoundedRect(
               in: CGRect(
                 x: x + step * 0.15, y: middle - d - 2,
