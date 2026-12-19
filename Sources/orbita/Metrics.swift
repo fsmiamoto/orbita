@@ -185,7 +185,8 @@ private struct TrafficChart: View {
           let radius = CGSize(width: min(2, step * 0.25), height: 2)
           for (i, sample) in traffic.samples.enumerated() {
             let last = i == traffic.samples.count - 1
-            let x = (CGFloat(Traffic.capacity - traffic.samples.count + i) + 1 - progress) * step
+            let slot = Traffic.capacity - traffic.samples.count + i + 1
+            let x = (CGFloat(slot) - CGFloat(progress)) * step
             let scale = last ? progress : 1
             let d = max(1.5, (middle - 2) * sample.download / peakDown * scale)
             let u = max(1.5, (size.height - middle - 2) * sample.upload / peakUp * scale)
