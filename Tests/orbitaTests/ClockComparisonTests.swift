@@ -42,7 +42,8 @@ private func date(_ iso: String) throws -> Date {
   #expect(Month.time(instant, in: clock.zones[1]).hasSuffix("06:00"))
   for i in -50...50 {
     clock.scrub(i, at: instant)
-    #expect(clock.instant(at: instant) == now.addingTimeInterval(Double(max(-48, min(i, 48)) * 900)))
+    #expect(
+      clock.instant(at: instant) == now.addingTimeInterval(Double(max(-48, min(i, 48)) * 900)))
   }
   clock.reset()
   #expect(clock.anchor == nil && clock.browsing == nil && clock.steps == 0)

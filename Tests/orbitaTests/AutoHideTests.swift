@@ -11,8 +11,8 @@ private let menuBar = CGRect(x: -800, y: 776, width: 800, height: 24)
 private let topEdge = CGPoint(x: bar.midX, y: menuBar.maxY)
 private let belowMenu = CGPoint(x: bar.midX, y: menuBar.minY - 1)
 
-private extension AutoHide {
-  mutating func move(
+extension AutoHide {
+  fileprivate mutating func move(
     to point: CGPoint, at time: TimeInterval, enabled: Bool = true, menuBar: CGRect? = nil
   ) {
     update(

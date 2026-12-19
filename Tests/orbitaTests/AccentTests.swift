@@ -63,12 +63,14 @@ private func themeConfig(_ text: String) throws -> OrbitaConfig {
   let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
   try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
   defer { try? FileManager.default.removeItem(at: directory) }
-  try text.write(to: directory.appendingPathComponent("config.toml"), atomically: true, encoding: .utf8)
+  try text.write(
+    to: directory.appendingPathComponent("config.toml"), atomically: true, encoding: .utf8)
   return OrbitaConfig(directory: directory)
 }
 
 @Test func automaticAppearanceFollowsSystemAndMergesEachColor() throws {
-  let config = try themeConfig("""
+  let config = try themeConfig(
+    """
     [colors]
     appearance = "auto"
     accent = "#9689FF"

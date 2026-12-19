@@ -57,21 +57,26 @@ private final class Drawing: NSObject, XMLParserDelegate {
         guard elementName == "svg", let text = attrs.removeValue(forKey: "viewBox") else {
           throw Invalid.svg
         }
-        if let namespace = attrs.removeValue(forKey: "xmlns"), namespace != "http://www.w3.org/2000/svg" {
+        if let namespace = attrs.removeValue(forKey: "xmlns"),
+          namespace != "http://www.w3.org/2000/svg"
+        {
           throw Invalid.svg
         }
         for key in ["width", "height"] {
           if let size = attrs.removeValue(forKey: key) { _ = try Numbers.positive(size) }
         }
         var input = Numbers(text)
-        let x = try input.number(), y = try input.number(separated: true)
-        let w = try input.number(separated: true), h = try input.number(separated: true)
+        let x = try input.number()
+        let y = try input.number(separated: true)
+        let w = try input.number(separated: true)
+        let h = try input.number(separated: true)
         guard input.rest.isEmpty, w >= 0.01, h >= 0.01 else { throw Invalid.svg }
         box = CGRect(x: x, y: y, width: w, height: h)
         try defaults.apply(attrs)
       } else {
         guard elementName == "path", !inPath, !finished, paths.count < 128,
-          let d = attrs.removeValue(forKey: "d") else { throw Invalid.svg }
+          let d = attrs.removeValue(forKey: "d")
+        else { throw Invalid.svg }
         var paint = defaults
         try paint.apply(attrs)
         var input = Numbers(d)
@@ -83,7 +88,8 @@ private final class Drawing: NSObject, XMLParserDelegate {
   }
 
   func parser(
-    _ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName: String?
+    _ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?,
+    qualifiedName: String?
   ) {
     if elementName == "path" { inPath = false } else { finished = true }
   }
@@ -96,7 +102,8 @@ private final class Drawing: NSObject, XMLParserDelegate {
     guard let box, !paths.isEmpty,
       let context = CGContext(
         data: nil, width: 36, height: 36, bitsPerComponent: 8, bytesPerRow: 144,
-        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
     else { return nil }
     context.clear(CGRect(x: 0, y: 0, width: 36, height: 36))
     let extent = max(box.width, box.height)
@@ -148,7 +155,8 @@ private struct Paint {
     for (name, value) in attributes {
       switch (name, value) {
       case ("fill", _), ("stroke", _):
-        let hex = value.first == "#" && [4, 7].contains(value.count)
+        let hex =
+          value.first == "#" && [4, 7].contains(value.count)
           && value.dropFirst().allSatisfy(\.isHexDigit)
         guard hex || ["currentColor", "black", "white", "none"].contains(value) else {
           throw Invalid.svg
@@ -200,21 +208,27 @@ private struct Numbers {
     if afterNumber, rest.first == "," {
       rest.removeFirst()
       spaces()
-    } else if separated && !spaced { throw Invalid.svg }
+    } else if separated && !spaced {
+      throw Invalid.svg
+    }
     let original = rest
     if rest.first == "-" || rest.first == "+" { rest.removeFirst() }
     let integer = digits()
     if rest.first == "." {
       rest.removeFirst()
       guard digits() || integer else { throw Invalid.svg }
-    } else if !integer { throw Invalid.svg }
+    } else if !integer {
+      throw Invalid.svg
+    }
     if rest.first == "e" || rest.first == "E" {
       rest.removeFirst()
       if rest.first == "-" || rest.first == "+" { rest.removeFirst() }
       guard digits() else { throw Invalid.svg }
     }
     let token = original[..<rest.startIndex]
-    guard token.utf8.count <= 32, let n = Double(token), abs(n) <= 100_000 else { throw Invalid.svg }
+    guard token.utf8.count <= 32, let n = Double(token), abs(n) <= 100_000 else {
+      throw Invalid.svg
+    }
     spaced = rest.first?.isWhitespace == true
     spaces()
     afterNumber = true
@@ -224,8 +238,10 @@ private struct Numbers {
   mutating func path(remaining: inout Int) throws -> CGPath {
     let result = CGMutablePath()
     var command: Character = " "
-    var current = CGPoint.zero, start = CGPoint.zero
-    var cubic: CGPoint?, quadratic: CGPoint?
+    var current = CGPoint.zero
+    var start = CGPoint.zero
+    var cubic: CGPoint?
+    var quadratic: CGPoint?
     guard rest.first == "M" || rest.first == "m" else { throw Invalid.svg }
     while let first = rest.first {
       guard remaining > 0 else { throw Invalid.svg }
@@ -236,7 +252,8 @@ private struct Numbers {
         spaces()
       }
       let offset = command.isLowercase ? current : .zero
-      var nextCubic: CGPoint?, nextQuadratic: CGPoint?
+      var nextCubic: CGPoint?
+      var nextQuadratic: CGPoint?
       switch command {
       case "M", "m":
         current = try point(offset)
@@ -244,9 +261,13 @@ private struct Numbers {
         result.move(to: current)
         command = command == "m" ? "l" : "L"
       case "L", "l", "H", "h", "V", "v":
-        if command == "H" || command == "h" { current.x = try offset.x + number() }
-        else if command == "V" || command == "v" { current.y = try offset.y + number() }
-        else { current = try point(offset) }
+        if command == "H" || command == "h" {
+          current.x = try offset.x + number()
+        } else if command == "V" || command == "v" {
+          current.y = try offset.y + number()
+        } else {
+          current = try point(offset)
+        }
         result.addLine(to: current)
       case "C", "c", "S", "s":
         let a = command == "C" || command == "c" ? try point(offset) : reflected(cubic, at: current)
@@ -255,7 +276,8 @@ private struct Numbers {
         result.addCurve(to: current, control1: a, control2: b)
         nextCubic = b
       case "Q", "q", "T", "t":
-        let a = command == "Q" || command == "q" ? try point(offset) : reflected(quadratic, at: current)
+        let a =
+          command == "Q" || command == "q" ? try point(offset) : reflected(quadratic, at: current)
         current = try point(offset)
         result.addQuadCurve(to: current, control: a)
         nextQuadratic = a

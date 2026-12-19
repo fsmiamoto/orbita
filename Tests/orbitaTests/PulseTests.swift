@@ -64,8 +64,9 @@ import Testing
   }
   #expect(Pulse.columns(samples.history).allSatisfy { $0 == nil })
   #expect(samples.severity == .warning)
-  #expect(Pulse.value(cpu: samples.cpu, severity: samples.severity)
-    == tr("CPU unavailable, warning", "CPU indisponível, alerta"))
+  #expect(
+    Pulse.value(cpu: samples.cpu, severity: samples.severity)
+      == tr("CPU unavailable, warning", "CPU indisponível, alerta"))
   samples.record(cpu: nil, gpu: nil, ram: nil, pressure: true, at: 7)
   #expect(samples.severity == .critical)
 }
@@ -89,5 +90,6 @@ import Testing
   samples.record(cpu: 0, gpu: 0, ram: nil, pressure: true, at: 7)
   #expect(Pulse.columns(samples.history) == [0, 0, 0, 0, 0, 0, 0])
   #expect(samples.severity == .critical)
-  #expect(Pulse.value(cpu: 0, severity: samples.severity) == tr("CPU 0%, critical", "CPU 0%, crítico"))
+  #expect(
+    Pulse.value(cpu: 0, severity: samples.severity) == tr("CPU 0%, critical", "CPU 0%, crítico"))
 }

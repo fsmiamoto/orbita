@@ -44,13 +44,18 @@ struct Month {
 
 // Draw the small fixed calendar and landscape captions directly in the canvas.
 // Core Text uses a bottom-up baseline; the callers specify a top-down midline.
-private extension CGContext {
-  func label(_ string: String, _ font: NSFont, _ color: CGColor,
-    x: CGFloat, y: CGFloat, width: CGFloat? = nil) {
+extension CGContext {
+  fileprivate func label(
+    _ string: String, _ font: NSFont, _ color: CGColor,
+    x: CGFloat, y: CGFloat, width: CGFloat? = nil
+  ) {
     func line(_ value: String) -> CTLine {
-      CTLineCreateWithAttributedString(NSAttributedString(string: value, attributes: [
-        .font: font, .foregroundColor: NSColor(cgColor: color) ?? .white,
-      ]))
+      CTLineCreateWithAttributedString(
+        NSAttributedString(
+          string: value,
+          attributes: [
+            .font: font, .foregroundColor: NSColor(cgColor: color) ?? .white,
+          ]))
     }
     let text = line(string)
     let length = CTLineGetTypographicBounds(text, nil, nil, nil)
@@ -98,7 +103,8 @@ struct ClockMenu: View {
         HStack {
           Text(Month(tick.date).fullDate).bold()
           Spacer()
-          Text(Month.clock(tick.date, seconds: true)).monospacedDigit().foregroundStyle(palette.accent)
+          Text(Month.clock(tick.date, seconds: true)).monospacedDigit().foregroundStyle(
+            palette.accent)
         }.lineLimit(1)
       }
     }
@@ -109,9 +115,11 @@ struct ClockMenu: View {
     let first = comparison.month(at: now, in: cal)
     let month = Month(first)
     func day(_ date: Date) -> Int? {
-      cal.isDate(date, equalTo: first, toGranularity: .month) ? cal.component(.day, from: date) : nil
+      cal.isDate(date, equalTo: first, toGranularity: .month)
+        ? cal.component(.day, from: date) : nil
     }
-    let today = day(now), selected = day(comparison.anchor ?? now)
+    let today = day(now)
+    let selected = day(comparison.anchor ?? now)
     return MonthGrid(month: month, today: today, selected: selected) { day in
       session.comparison.select(day, at: .now, in: cal)
     } move: { delta in
@@ -139,9 +147,12 @@ struct ClockMenu: View {
           let accent = palette.accent.resolve(in: context.environment).cgColor
           context.withCGContext { cg in
             cg.scaleBy(x: 1, y: -1)
-            cg.label((paused ? "Ⅱ  " : "") + localDate, .monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
+            cg.label(
+              (paused ? "Ⅱ  " : "") + localDate,
+              .monospacedDigitSystemFont(ofSize: 12, weight: .semibold),
               ink, x: 0, y: 11, width: max(1, size.width - 50))
-            cg.label(delta, .monospacedDigitSystemFont(ofSize: 12, weight: .regular), accent,
+            cg.label(
+              delta, .monospacedDigitSystemFont(ofSize: 12, weight: .regular), accent,
               x: size.width - 24, y: 11)
           }
         }.accessibilityElement().accessibilityLabel(
@@ -149,10 +160,14 @@ struct ClockMenu: View {
         control(reset, action: { session.comparison.reset() }) { context, size in
           let ink = palette.foreground.resolve(in: context.environment).cgColor
           let button = CGRect(origin: .zero, size: size)
-          context.fill(Path(roundedRect: button, cornerRadius: 11), with: .color(palette.overlay.opacity(0.13)))
+          context.fill(
+            Path(roundedRect: button, cornerRadius: 11), with: .color(palette.overlay.opacity(0.13))
+          )
           context.withCGContext { cg in
             cg.scaleBy(x: 1, y: -1)
-            cg.label(reset, .systemFont(ofSize: 12, weight: .semibold), ink, x: button.midX, y: button.midY)
+            cg.label(
+              reset, .systemFont(ofSize: 12, weight: .semibold), ink, x: button.midX, y: button.midY
+            )
           }
         }.frame(width: 56).disabled(live).opacity(live ? 0.55 : 1)
       }.frame(height: 22)
@@ -160,8 +175,10 @@ struct ClockMenu: View {
     }
   }
 
-  private func control(_ name: String, value: String = "", action: @escaping () -> Void,
-    draw: @escaping (inout GraphicsContext, CGSize) -> Void) -> some View {
+  private func control(
+    _ name: String, value: String = "", action: @escaping () -> Void,
+    draw: @escaping (inout GraphicsContext, CGSize) -> Void
+  ) -> some View {
     Button(action: action) {
       Canvas(renderer: draw).contentShape(Rectangle())
     }.accessibilityLabel(name).accessibilityValue(value)
@@ -173,19 +190,25 @@ struct ClockMenu: View {
     let city = ClockComparison.name(id)
     let hour = ClockComparison.calendar(in: zone).component(.hour, from: date)
     let time = Month.clock(date, zone: zone)
-    let day = date.formatted(Date.FormatStyle(locale: appLocale, timeZone: zone)
-      .weekday(.abbreviated).day().month(.abbreviated))
-    return control(tr("Time zone ", "Fuso horário ") + String(i + 1),
-      value: "\(city), \(time), \(day)", action: { choosing = i }) { context, size in
+    let day = date.formatted(
+      Date.FormatStyle(locale: appLocale, timeZone: zone)
+        .weekday(.abbreviated).day().month(.abbreviated))
+    let selectZone = { choosing = i }
+    return control(
+      tr("Time zone ", "Fuso horário ") + String(i + 1),
+      value: "\(city), \(time), \(day)", action: selectZone
+    ) { context, size in
       context.clip(to: Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 10))
       WorldScene(zone: id, hour: hour).draw(in: context, size: size)
       context.withCGContext { cg in
         cg.scaleBy(x: 1, y: -1)
         let width = max(1, size.width - 18)
         let white = CGColor.white
-        cg.label(city + " ▾", .systemFont(ofSize: 12, weight: .semibold), white,
+        cg.label(
+          city + " ▾", .systemFont(ofSize: 12, weight: .semibold), white,
           x: 9, y: 20, width: width)
-        cg.label(time, .monospacedDigitSystemFont(ofSize: 24, weight: .semibold), white,
+        cg.label(
+          time, .monospacedDigitSystemFont(ofSize: 24, weight: .semibold), white,
           x: 9, y: 44, width: width)
         cg.label(day, .systemFont(ofSize: 11), white, x: 9, y: 70, width: width)
       }
@@ -213,9 +236,10 @@ struct ClockMenu: View {
         let knob = CGRect(x: x + 3, y: 1, width: 6, height: 22)
         context.fill(Path(roundedRect: knob, cornerRadius: 3), with: .color(palette.accent))
       }.contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 0).onChanged { event in
-          session.scrub(Int(((event.location.x - 6) * 96 / width).rounded()) - 48, at: .now)
-        })
+        .gesture(
+          DragGesture(minimumDistance: 0).onChanged { event in
+            session.scrub(Int(((event.location.x - 6) * 96 / width).rounded()) - 48, at: .now)
+          })
     }.frame(height: 24).accessibilityElement()
       .accessibilityLabel(tr("Time offset", "Deslocamento de horário"))
       .accessibilityValue(offset)
@@ -240,7 +264,8 @@ struct ClockMenu: View {
             } label: {
               Text(ClockComparison.name(id)).frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 5).frame(height: 24).contentShape(Rectangle())
-                .background(palette.accent.opacity(id == comparison.zones[i] ? 0.25 : 0), in: Capsule())
+                .background(
+                  palette.accent.opacity(id == comparison.zones[i] ? 0.25 : 0), in: Capsule())
             }.help(id).accessibilityLabel(id)
               .accessibilityAddTraits(id == comparison.zones[i] ? .isSelected : [])
           }
@@ -275,12 +300,14 @@ private struct MonthGrid: View {
         cg.label("›", arrow, ink, x: 183, y: 11)
         let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
         for (index, weekday) in month.weekdays.enumerated() {
-          cg.label(weekday.prefix(1).uppercased(with: appLocale), font, accent,
+          cg.label(
+            weekday.prefix(1).uppercased(with: appLocale), font, accent,
             x: CGFloat(index * 28 + 14), y: 33)
         }
         for (index, day) in month.days.enumerated() {
           guard let day else { continue }
-          let x = CGFloat(index % 7 * 28 + 14), y = CGFloat(index / 7 * 19) + 52.5
+          let x = CGFloat(index % 7 * 28 + 14)
+          let y = CGFloat(index / 7 * 19) + 52.5
           if day == selected || day == today {
             let rect = CGRect(x: x - 12, y: -y - 9, width: 24, height: 18)
             cg.addPath(CGPath(roundedRect: rect, cornerWidth: 8, cornerHeight: 8, transform: nil))

@@ -387,7 +387,8 @@ private struct Audio: AudioRouting {
     guard let device = Self.defaultOutput() else { return AudioSnapshot() }
     let mute = Self.address(kAudioDevicePropertyMute)
     let flag: UInt32? = Self.read(device, mute, initial: 0)
-    let transport = Self.address(kAudioDevicePropertyTransportType, scope: kAudioObjectPropertyScopeGlobal)
+    let transport = Self.address(
+      kAudioDevicePropertyTransportType, scope: kAudioObjectPropertyScopeGlobal)
     return AudioSnapshot(
       device: device, output: Self.name(device), adjustable: Self.adjustable(device),
       volume: Self.volume(device), muted: flag.map { $0 != 0 },

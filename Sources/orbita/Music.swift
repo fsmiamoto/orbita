@@ -48,15 +48,21 @@ struct CoverArt: Sendable {
       let context = CGContext(
         data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8,
         bytesPerRow: side * 4, space: space,
-        bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue)
+        bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue
+          | CGImageAlphaInfo.premultipliedLast.rawValue)
       context?.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
     }
 
     // Favor colorful regions over neutral borders. Premultiplied RGB already
     // accounts for opacity; mix in a little gray to soften extreme colors.
-    var red = 0, green = 0, blue = 0, alpha = 0
+    var red = 0
+    var green = 0
+    var blue = 0
+    var alpha = 0
     for i in stride(from: 0, to: pixels.count, by: 4) {
-      let r = Int(pixels[i]), g = Int(pixels[i + 1]), b = Int(pixels[i + 2])
+      let r = Int(pixels[i])
+      let g = Int(pixels[i + 1])
+      let b = Int(pixels[i + 2])
       let weight = 64 + max(r, g, b) - min(r, g, b)
       red += r * weight
       green += g * weight
@@ -160,12 +166,15 @@ struct MusicFeed {
     for key in Self.keys {
       if let value = payload[key] { fields[key] = value is NSNull ? nil : value }
     }
-    let title = text("title"), artist = text("artist"), album = text("album")
+    let title = text("title")
+    let artist = text("artist")
+    let album = text("album")
     // Omitted fields carry over for display, but only metadata confirmed for
     // this recording can invalidate its artwork on a later diff.
     // A title-only change could be the start of a different album. Only
     // reuse a shared cover when the new track confirms both fields.
-    let sameAlbum = payload["album"] != nil && album != nil && album == recordingAlbum
+    let sameAlbum =
+      payload["album"] != nil && album != nil && album == recordingAlbum
       && payload["artist"] != nil && artist != nil && artist == recordingArtist
     if (title != previousTitle && (title == nil || !sameAlbum))
       || (recordingArtist != nil && artist != recordingArtist)
@@ -206,7 +215,8 @@ struct MusicFeed {
         kCGImageSourceCreateThumbnailWithTransform: true,
         kCGImageSourceThumbnailMaxPixelSize: 256,
         kCGImageSourceShouldCacheImmediately: true,
-      ] as CFDictionary).map(CoverArt.init)
+      ] as CFDictionary
+    ).map(CoverArt.init)
   }
 }
 

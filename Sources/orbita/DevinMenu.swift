@@ -90,7 +90,8 @@ struct DevinMenu: View {
   }
 
   private func inbox(_ bots: [DevinSnapshot.Bot], selected: Int) -> some View {
-    let unread = tr("\(bots.count) unread", bots.count == 1 ? "1 não lido" : "\(bots.count) não lidos")
+    let unread = tr(
+      "\(bots.count) unread", bots.count == 1 ? "1 não lido" : "\(bots.count) não lidos")
     return VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 12) {
         Text(inboxTitle).font(.system(size: 14, weight: .semibold)).foregroundStyle(palette.accent)
@@ -151,9 +152,12 @@ struct DevinMenu: View {
           VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: bot.name).font(.system(size: 18, weight: .semibold))
               .accessibilityAddTraits(.isHeader)
-            Text(verbatim: bot.preview.isEmpty ? tr("No preview available", "Prévia indisponível") : bot.preview)
-              .font(.system(size: 15)).foregroundStyle(palette.foreground.opacity(0.74))
-              .lineSpacing(2)
+            Text(
+              verbatim: bot.preview.isEmpty
+                ? tr("No preview available", "Prévia indisponível") : bot.preview
+            )
+            .font(.system(size: 15)).foregroundStyle(palette.foreground.opacity(0.74))
+            .lineSpacing(2)
           }.frame(maxWidth: .infinity, alignment: .leading)
         }.scrollBounceBehavior(.basedOnSize).id(bot.id).transition(pageTransition)
       }.clipped()

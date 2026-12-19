@@ -42,8 +42,8 @@ struct MusicSlot: View {
   }
 }
 
-private extension MusicTrack {
-  var status: String {
+extension MusicTrack {
+  fileprivate var status: String {
     switch isPlaying {
     case true?: tr("Now playing", "Tocando agora")
     case false?: tr("Paused", "Em pausa")
@@ -126,9 +126,12 @@ struct MusicMenu: View {
   private func trackLayer(_ title: String, @ViewBuilder content: () -> some View) -> some View {
     ZStack(alignment: .leading) {
       content().id(title)
-        .transition(reduceMotion ? .identity : .asymmetric(
-          insertion: .opacity.combined(with: .offset(x: 6)),
-          removal: .opacity.combined(with: .offset(x: -4))))
+        .transition(
+          reduceMotion
+            ? .identity
+            : .asymmetric(
+              insertion: .opacity.combined(with: .offset(x: 6)),
+              removal: .opacity.combined(with: .offset(x: -4))))
     }.animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: title)
   }
 
@@ -155,9 +158,13 @@ struct MusicMenu: View {
                 .accessibilityHidden(true)
               Text("YouTube Music").foregroundStyle(accent)
             } else {
-              Text(music.changingTrack ? tr("Changing tracks…", "Trocando faixa…")
-                : music.commandFailed ? tr("Command failed", "Falha no comando") : track.status)
-                .foregroundStyle(music.commandFailed && !music.changingTrack ? palette.warning : accent)
+              Text(
+                music.changingTrack
+                  ? tr("Changing tracks…", "Trocando faixa…")
+                  : music.commandFailed ? tr("Command failed", "Falha no comando") : track.status
+              )
+              .foregroundStyle(
+                music.commandFailed && !music.changingTrack ? palette.warning : accent)
             }
             Spacer(minLength: 0)
             if music.youtubeAvailable { pinButton(compact: true) }
@@ -198,11 +205,12 @@ struct MusicMenu: View {
   }
 
   private func transport(_ playing: Bool?) -> some View {
-    let toggle: (icon: String, label: String) = switch playing {
-    case true?: ("pause.fill", tr("Pause", "Pausar"))
-    case false?: ("play.fill", tr("Play", "Reproduzir"))
-    case nil: ("playpause.fill", tr("Play or pause", "Reproduzir ou pausar"))
-    }
+    let toggle: (icon: String, label: String) =
+      switch playing {
+      case true?: ("pause.fill", tr("Pause", "Pausar"))
+      case false?: ("play.fill", tr("Play", "Reproduzir"))
+      case nil: ("playpause.fill", tr("Play or pause", "Reproduzir ou pausar"))
+      }
     return Group {
       control(.previous, "backward.fill", tr("Previous track", "Faixa anterior"))
       control(.togglePlayPause, toggle.icon, toggle.label, primary: true)
@@ -241,8 +249,10 @@ struct MusicMenu: View {
       Task { await music.send(action) }
     } label: {
       Image(systemName: icon).font(.system(size: 18, weight: .medium))
-        .contentTransition(reduceMotion || !primary ? .identity :
-          .symbolEffect(.replace.magic(fallback: .replace), options: .speed(1.8)))
+        .contentTransition(
+          reduceMotion || !primary
+            ? .identity : .symbolEffect(.replace.magic(fallback: .replace), options: .speed(1.8))
+        )
         .foregroundStyle(primary ? onAccent : palette.foreground)
         .frame(width: 40, height: 40)
         .background(primary ? accent : .clear, in: Circle())

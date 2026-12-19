@@ -1,7 +1,7 @@
 import SwiftUI
 
-private extension BarColors {
-  func meter(_ severity: Severity) -> Color {
+extension BarColors {
+  fileprivate func meter(_ severity: Severity) -> Color {
     switch severity {
     case .critical: critical
     case .warning: warning
@@ -19,13 +19,17 @@ struct DotsSlot: View {
     let levels = Pulse.columns(data.history)
     let severity = data.severity
     let color = palette.meter(severity)
-    Button { drawer.click(.widget(.system)) } label: {
+    Button {
+      drawer.click(.widget(.system))
+    } label: {
       Canvas { context, _ in
-        var bright = Path(), dim = Path()
+        var bright = Path()
+        var dim = Path()
         for (column, level) in levels.enumerated() {
           guard let level else { continue }
           for row in 0..<5 {
-            let dot = CGRect(x: 0.15 + 3.5 * CGFloat(column), y: 3.15 + 3.5 * CGFloat(4 - row),
+            let dot = CGRect(
+              x: 0.15 + 3.5 * CGFloat(column), y: 3.15 + 3.5 * CGFloat(4 - row),
               width: 2.7, height: 2.7)
             if row < level { bright.addEllipse(in: dot) } else { dim.addEllipse(in: dot) }
           }
@@ -99,8 +103,10 @@ struct PulseHistory: View {
           guard let cpu else { continue }
           let x = CGFloat(40 - history.count + index) * step
           let height = max(2, size.height * CGFloat(cpu) / 100)
-          bars.addRoundedRect(in: CGRect(x: x + 1, y: size.height - height,
-            width: step - 2, height: height), cornerSize: CGSize(width: 2, height: 2))
+          bars.addRoundedRect(
+            in: CGRect(
+              x: x + 1, y: size.height - height,
+              width: step - 2, height: height), cornerSize: CGSize(width: 2, height: 2))
         }
         context.fill(bars, with: .color(color))
         if let column {

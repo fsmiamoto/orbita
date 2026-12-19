@@ -108,6 +108,7 @@ enum YouTubeArtwork {
         kCGImageSourceCreateThumbnailFromImageAlways: true,
         kCGImageSourceThumbnailMaxPixelSize: 384,
         kCGImageSourceShouldCacheImmediately: true,
-      ] as CFDictionary).map(CoverArt.init)
+      ] as CFDictionary
+    ).map(CoverArt.init)
   }
 }

@@ -41,7 +41,8 @@ final class Panel: NSPanel {
     guard autoHide.hidden != wasHidden else { return }
     if autoHide.hidden { dismiss() }
     ignoresMouseEvents = autoHide.hidden
-    let reduce = OrbitaConfig.current.reduceMotion
+    let reduce =
+      OrbitaConfig.current.reduceMotion
       || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     NSAnimationContext.runAnimationGroup { context in
       context.duration = reduce ? 0 : 0.12
@@ -142,7 +143,8 @@ final class Panel: NSPanel {
     panel.orderFrontRegardless()
     music.start()
     devin.start()
-    panel.startTracking(autoHideEnabled: OrbitaConfig.current.autoHide(arguments: CommandLine.arguments))
+    panel.startTracking(
+      autoHideEnabled: OrbitaConfig.current.autoHide(arguments: CommandLine.arguments))
   }
   func applicationDidChangeScreenParameters(_ notification: Notification) {
     if panel != nil { layout() }
@@ -151,9 +153,12 @@ final class Panel: NSPanel {
     guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main
     else { return }
     let h = max(38, screen.safeAreaInsets.top)
-    let y = screen.frame.maxY - Self.offset(
-      CommandLine.arguments, bundled: Bundle.main.bundleURL.pathExtension == "app")
-    panel.menuBar = y == screen.frame.maxY
+    let y =
+      screen.frame.maxY
+      - Self.offset(
+        CommandLine.arguments, bundled: Bundle.main.bundleURL.pathExtension == "app")
+    panel.menuBar =
+      y == screen.frame.maxY
       ? CGRect(x: screen.frame.minX, y: y - h, width: screen.frame.width, height: h) : nil
     let left = screen.auxiliaryTopLeftArea?.maxX ?? screen.frame.midX - 105
     let right = screen.auxiliaryTopRightArea?.minX ?? screen.frame.midX + 105

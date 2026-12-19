@@ -95,12 +95,15 @@ struct SoundMenu: View {
           .animation(feedback, value: level)
           .accessibilityHidden(true)
       }
-      Text(data.muted == true ? tr("Muted", "Sem som")
-        : data.volume.map { "\($0)%" } ?? tr("Unavailable", "Indisponível"))
-        .font(.system(size: 12, weight: .semibold)).monospacedDigit()
-        .foregroundStyle(palette.accent).fixedSize()
-        .contentTransition(.numericText(value: Double(data.volume ?? 0)))
-        .animation(feedback, value: data.volume)
+      Text(
+        data.muted == true
+          ? tr("Muted", "Sem som")
+          : data.volume.map { "\($0)%" } ?? tr("Unavailable", "Indisponível")
+      )
+      .font(.system(size: 12, weight: .semibold)).monospacedDigit()
+      .foregroundStyle(palette.accent).fixedSize()
+      .contentTransition(.numericText(value: Double(data.volume ?? 0)))
+      .animation(feedback, value: data.volume)
     }
   }
 
@@ -212,20 +215,20 @@ private struct VolumeControl: View {
             dragging = nil
           }
         }
-          // A non-key panel grays out the track. Tint just the fill up to the native thumb.
-          .overlay {
-            if data.adjustable && !data.changingAudio {
-              GeometryReader { frame in
-                let progress = (dragging ?? Double(volume)) / 100
-                Capsule().fill(palette.accent.opacity(muted ? 0.4 : 1))
-                  .frame(width: max(0, frame.size.width - 20) * progress, height: 6)
-                  .frame(maxHeight: .infinity)
-                  .animation(dragging == nil ? feedback : nil, value: volume)
-              }.allowsHitTesting(false).accessibilityHidden(true)
-            }
+        // A non-key panel grays out the track. Tint just the fill up to the native thumb.
+        .overlay {
+          if data.adjustable && !data.changingAudio {
+            GeometryReader { frame in
+              let progress = (dragging ?? Double(volume)) / 100
+              Capsule().fill(palette.accent.opacity(muted ? 0.4 : 1))
+                .frame(width: max(0, frame.size.width - 20) * progress, height: 6)
+                .frame(maxHeight: .infinity)
+                .animation(dragging == nil ? feedback : nil, value: volume)
+            }.allowsHitTesting(false).accessibilityHidden(true)
           }
-          .disabled(!data.adjustable || data.changingAudio)
-          .accessibilityLabel(tr("Output volume", "Volume de saída"))
+        }
+        .disabled(!data.adjustable || data.changingAudio)
+        .accessibilityLabel(tr("Output volume", "Volume de saída"))
         Text("\(Int((dragging ?? Double(volume)).rounded()))%").monospacedDigit()
           .frame(width: 43, alignment: .trailing)
           .contentTransition(.numericText(value: Double(volume)))

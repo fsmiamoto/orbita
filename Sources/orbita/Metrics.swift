@@ -114,7 +114,8 @@ struct Traffic: Sendable {
       else { return nil }
       return Self(
         index: index, received: header.ifm_data.ifi_ibytes,
-        sent: header.ifm_data.ifi_obytes, time: Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9)
+        sent: header.ifm_data.ifi_obytes,
+        time: Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9)
     }
   }
 
@@ -145,8 +146,10 @@ struct Traffic: Sendable {
     }
     let factor = 8e-6 / (next.time - old.time)
     if samples.count == Self.capacity { samples.removeFirst() }
-    samples.append(Sample(time: next.time, download: Double(next.received - old.received) * factor,
-      upload: Double(next.sent - old.sent) * factor))
+    samples.append(
+      Sample(
+        time: next.time, download: Double(next.received - old.received) * factor,
+        upload: Double(next.sent - old.sent) * factor))
   }
 }
 
@@ -163,7 +166,7 @@ private struct TrafficChart: View {
       let tick = reduce ? nil : traffic.samples.last?.time
       Color.clear.keyframeAnimator(initialValue: 1.0, trigger: tick) {
         [column, reduce, palette, traffic] _, phase in
-        let progress = column == nil && !reduce ? phase : 1
+        let progress = column == nil && !reduce ? CGFloat(phase) : 1
         Canvas { context, size in
           let middle = size.height * 0.58
           let grid = StrokeStyle(lineWidth: 1, dash: [2, 3])
@@ -177,18 +180,24 @@ private struct TrafficChart: View {
 
           let peakDown = max(1, traffic.samples.map(\.download).max() ?? 0)
           let peakUp = max(1, traffic.samples.map(\.upload).max() ?? 0)
-          var down = Path(), up = Path()
+          var down = Path()
+          var up = Path()
           let radius = CGSize(width: min(2, step * 0.25), height: 2)
           for (i, sample) in traffic.samples.enumerated() {
             let last = i == traffic.samples.count - 1
-            let x = (CGFloat(Traffic.capacity - traffic.samples.count + i) + 1 - progress) * step
+            let slot = Traffic.capacity - traffic.samples.count + i + 1
+            let x = (CGFloat(slot) - progress) * step
             let scale = last ? progress : 1
-            let d = max(1.5, (middle - 2) * sample.download / peakDown * scale)
-            let u = max(1.5, (size.height - middle - 2) * sample.upload / peakUp * scale)
-            down.addRoundedRect(in: CGRect(x: x + step * 0.15, y: middle - d - 2,
-              width: step * 0.7, height: d), cornerSize: radius)
-            up.addRoundedRect(in: CGRect(x: x + step * 0.15, y: middle + 2,
-              width: step * 0.7, height: u), cornerSize: radius)
+            let d = max(1.5, (middle - 2) * CGFloat(sample.download / peakDown) * scale)
+            let u = max(1.5, (size.height - middle - 2) * CGFloat(sample.upload / peakUp) * scale)
+            down.addRoundedRect(
+              in: CGRect(
+                x: x + step * 0.15, y: middle - d - 2,
+                width: step * 0.7, height: d), cornerSize: radius)
+            up.addRoundedRect(
+              in: CGRect(
+                x: x + step * 0.15, y: middle + 2,
+                width: step * 0.7, height: u), cornerSize: radius)
           }
           context.fill(down, with: .color(palette.graph))
           context.fill(up, with: .color(palette.accent))
@@ -235,7 +244,8 @@ struct WirelessLink: Sendable {
       ? tr("Name unavailable", "Nome indisponível") : tr("Unavailable", "Indisponível")
   }
 
-  func nameAction(enabled: Bool?, ip: String?, authorization: CLAuthorizationStatus?) -> NameAction? {
+  func nameAction(enabled: Bool?, ip: String?, authorization: CLAuthorizationStatus?) -> NameAction?
+  {
     guard enabled == true, network == nil, connected(ip: ip) else { return nil }
     switch authorization {
     case .notDetermined: return .request
@@ -327,8 +337,11 @@ struct MetricsMenu: View {
         HStack(spacing: 14) {
           Label(
             item.title,
-            systemImage: item == .system ? "cpu" : item == .wifi ? "wifi"
-              : Widget.batterySymbol(level: data.battery ?? 75, isCharging: data.isCharging)
+            systemImage: item == .system
+              ? "cpu"
+              : item == .wifi
+                ? "wifi"
+                : Widget.batterySymbol(level: data.battery ?? 75, isCharging: data.isCharging)
           )
           .foregroundStyle(palette.accent).fontWeight(.semibold).fixedSize()
           Spacer(minLength: 0)
@@ -452,12 +465,15 @@ struct MetricsMenu: View {
           }.font(.system(size: compact ? 13 : 15, weight: .semibold, design: .rounded))
             .minimumScaleFactor(0.72)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Download \(rate(reading?.download)), Upload \(rate(reading?.upload))")
+            .accessibilityLabel(
+              "Download \(rate(reading?.download)), Upload \(rate(reading?.upload))")
           TrafficChart(traffic: enabled ? traffic : Traffic(), column: $column)
             .frame(height: 86).overlay {
               if !enabled || latest == nil {
-                Text(enabled && (signal != nil || data.ip != nil)
-                  ? tr("Sampling…", "Coletando…") : "—").foregroundStyle(.secondary)
+                Text(
+                  enabled && (signal != nil || data.ip != nil)
+                    ? tr("Sampling…", "Coletando…") : "—"
+                ).foregroundStyle(.secondary)
               }
             }
           HStack {
@@ -476,13 +492,15 @@ struct MetricsMenu: View {
               Spacer()
             }
             Text(tr("Now", "Agora"))
-          }.font(.system(size: 11, weight: .medium, design: .monospaced)).foregroundStyle(.secondary)
+          }.font(.system(size: 11, weight: .medium, design: .monospaced)).foregroundStyle(
+            .secondary)
         }
         VStack(alignment: .trailing, spacing: 5) {
           Text(tr("Link speed", "Velocidade")).foregroundStyle(.secondary)
           Text(enabled ? link.speed.map { "\($0) Mbps" } ?? "—" : "—").fontWeight(.semibold)
           Button {
-            if let url = URL(string: "x-apple.systempreferences:com.apple.wifi-settings-extension") {
+            if let url = URL(string: "x-apple.systempreferences:com.apple.wifi-settings-extension")
+            {
               NSWorkspace.shared.open(url)
             }
           } label: {
@@ -510,21 +528,29 @@ struct MetricsMenu: View {
           }.frame(width: min(144, width * 0.2))
         VStack(alignment: .leading, spacing: 7) {
           headline(parts.first ?? Widget.battery.title)
-          Text(data.battery == nil
-            ? tr("Charge unavailable", "Carga indisponível")
-            : tr("Session · 1 min per bar", "Sessão · 1 min por barra"))
-            .foregroundStyle(.secondary).minimumScaleFactor(0.75)
+          Text(
+            data.battery == nil
+              ? tr("Charge unavailable", "Carga indisponível")
+              : tr("Session · 1 min per bar", "Sessão · 1 min por barra")
+          )
+          .foregroundStyle(.secondary).minimumScaleFactor(0.75)
           HStack(alignment: .bottom, spacing: compact ? 2 : 3) {
             ForEach(0..<40, id: \.self) { i in
               let levels = metrics.charge.levels
               let index = i - (40 - levels.count)
               let level = index >= 0 ? levels[index] : nil
-              Capsule().fill(level == nil
-                ? palette.overlay.opacity(0.17) : palette.graph.opacity(0.38 + 0.62 * Double(i) / 39))
-                .frame(height: max(2, CGFloat(level ?? 0) * 0.58))
-                .scaleEffect(y: show ? 1 : 0.06, anchor: .bottom)
-                .animation(reduce ? nil : .spring(duration: 0.27, bounce: 0.14)
-                  .delay(Double(max(0, index)) * 0.005), value: show)
+              Capsule().fill(
+                level == nil
+                  ? palette.overlay.opacity(0.17)
+                  : palette.graph.opacity(0.38 + 0.62 * Double(i) / 39)
+              )
+              .frame(height: max(2, CGFloat(level ?? 0) * 0.58))
+              .scaleEffect(y: show ? 1 : 0.06, anchor: .bottom)
+              .animation(
+                reduce
+                  ? nil
+                  : .spring(duration: 0.27, bounce: 0.14)
+                    .delay(Double(max(0, index)) * 0.005), value: show)
             }
           }.frame(height: 58, alignment: .bottom).padding(.top, 6)
         }
@@ -590,7 +616,8 @@ private struct ChargeDial: View, Animatable {
       tick.addLine(to: CGPoint(x: 0, y: -radius * 0.76))
       for i in 0..<60 {
         let lit = i < Int((level * 0.6).rounded())
-        context.stroke(tick, with: .color(lit ? palette.graph : palette.overlay.opacity(0.2)),
+        context.stroke(
+          tick, with: .color(lit ? palette.graph : palette.overlay.opacity(0.2)),
           style: StrokeStyle(lineWidth: radius * 0.046, lineCap: .round))
         context.rotate(by: .degrees(6))
       }
