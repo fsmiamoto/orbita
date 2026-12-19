@@ -102,7 +102,8 @@ private func counters(_ time: Double, _ bytes: UInt64, index: UInt32 = 1) -> Tra
 
 @Test func batteryHealthUsesSystemInformationAndSkipsAmbiguousReadings() {
   func condition(_ health: String, cycles: Int) -> BatteryCondition {
-    BatteryCondition.parse("""
+    BatteryCondition.parse(
+      """
       {"SPPowerDataType": [
         {"_name": "spac_charger_information"},
         {"_name": "spbattery_information", "sppower_battery_health_info": {

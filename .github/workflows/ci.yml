@@ -20,7 +20,3 @@ jobs:
           persist-credentials: false
       - run: swift --version
       - run: make check
-      - if: failure()
-        run: |
-          make format
-          git diff --binary -- Package.swift Sources Tests | gzip | base64

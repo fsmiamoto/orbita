@@ -51,7 +51,8 @@ struct Widgets: View {
 
   var body: some View {
     // Only the meter needs to redraw when a new CPU sample arrives.
-    WidgetRow(data: data, drawer: drawer, devin: devin, music: music,
+    WidgetRow(
+      data: data, drawer: drawer, devin: devin, music: music,
       battery: data.battery, isCharging: data.isCharging, power: data.power,
       wifi: data.wifi, volume: data.volume, muted: data.muted)
   }
@@ -133,8 +134,8 @@ private struct WidgetRow: View {
     case .clock:
       TimelineView(.everyMinute) { tick in
         Text(Month.clock(tick.date))
-        .lineLimit(1).minimumScaleFactor(0.8)
-        .font(.system(size: 16, weight: .semibold, design: .rounded)).monospacedDigit()
+          .lineLimit(1).minimumScaleFactor(0.8)
+          .font(.system(size: 16, weight: .semibold, design: .rounded)).monospacedDigit()
       }
     }
   }

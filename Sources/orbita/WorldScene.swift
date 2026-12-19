@@ -21,7 +21,8 @@ struct WorldScene {
     let radius: CGFloat = night ? 4 : 7
     let horizon: CGFloat = zone == ClockComparison.curitiba ? 23 : 39
     let sunX = zone == ClockComparison.curitiba ? max(-56, -width * 0.18) : -23
-    let disc = CGRect(x: sunX - radius, y: horizon - 6 * altitude - radius,
+    let disc = CGRect(
+      x: sunX - radius, y: horizon - 6 * altitude - radius,
       width: 2 * radius, height: 2 * radius)
     scene.fill(Path(ellipseIn: disc), with: .color(night ? .white : light))
 
@@ -69,8 +70,10 @@ struct WorldScene {
     fuji.addQuadCurve(to: point(32, 70), control: point(-4, 61))
     context.fill(fuji, with: .color(ink.opacity(0.52)))
     var snow = Path()
-    snow.addLines([point(-39, 50), point(-28, 39), point(-21, 39), point(-11, 50),
-      point(-22, 45), point(-25, 51), point(-27, 45)])
+    snow.addLines([
+      point(-39, 50), point(-28, 39), point(-21, 39), point(-11, 50),
+      point(-22, 45), point(-25, 51), point(-27, 45),
+    ])
     context.fill(snow, with: .color(.white.opacity(0.86)))
 
     let vermilion = Color(red: 1, green: 0.32, blue: 0.18)
@@ -89,17 +92,21 @@ struct WorldScene {
     bands.addRect(CGRect(x: -6, y: 44, width: 12, height: 4))
     context.fill(bands, with: .color(light))
     var roofs = Path()
-    roofs.addLines([point(bounds.minX, 86), point(bounds.minX, 67), point(-42, 67), point(-42, 60),
+    roofs.addLines([
+      point(bounds.minX, 86), point(bounds.minX, 67), point(-42, 67), point(-42, 60),
       point(-34, 60), point(-34, 64), point(-19, 64), point(-19, 69), point(16, 69),
-      point(16, 55), point(22, 55), point(22, 62), point(bounds.maxX, 62), point(bounds.maxX, 86)])
+      point(16, 55), point(22, 55), point(22, 62), point(bounds.maxX, 62), point(bounds.maxX, 86),
+    ])
     context.fill(roofs, with: .color(ink))
   }
 
   private func bridge(_ context: inout GraphicsContext, _ bounds: CGRect) {
     var bank = Path()
-    bank.addLines([point(-96, 72), point(-51, 56), point(-34, 56), point(-34, 46),
+    bank.addLines([
+      point(-96, 72), point(-51, 56), point(-34, 56), point(-34, 46),
       point(-26, 46), point(-26, 52), point(-18, 52), point(-18, 60), point(19, 60),
-      point(19, 43), point(28, 43), point(28, 49), point(bounds.maxX, 49), point(bounds.maxX, 72)])
+      point(19, 43), point(28, 43), point(28, 49), point(bounds.maxX, 49), point(bounds.maxX, 72),
+    ])
     context.fill(bank, with: .color(ink.opacity(0.48)))
     var cables = Path()
     for side: CGFloat in [-1, 1] {
@@ -137,7 +144,8 @@ struct WorldScene {
     var ribs = Path()
     for x: CGFloat in [-22, 0, 22] {
       house.move(to: point(x - 11, -25))
-      house.addArc(center: point(x, -36), radius: 11, startAngle: .degrees(180),
+      house.addArc(
+        center: point(x, -36), radius: 11, startAngle: .degrees(180),
         endAngle: .degrees(360), clockwise: false)
       house.addLine(to: point(x + 11, -25))
       house.closeSubpath()
@@ -154,8 +162,11 @@ struct WorldScene {
     house.addQuadCurve(to: point(45, -14), control: point(44, -25))
     house.addLine(to: point(45, 0))
     house.closeSubpath()
-    context.fill(house, with: .linearGradient(Gradient(colors: [frame, glass, frame.opacity(0.8), glass]),
-      startPoint: point(0, -47), endPoint: point(0, -4)))
+    context.fill(
+      house,
+      with: .linearGradient(
+        Gradient(colors: [frame, glass, frame.opacity(0.8), glass]),
+        startPoint: point(0, -47), endPoint: point(0, -4)))
     ribs.move(to: point(-33, -36))
     ribs.addLine(to: point(33, -36))
     ribs.move(to: point(-45, -14))
@@ -177,16 +188,23 @@ struct WorldScene {
     var walks = Path()
     var beds = Path()
     for side: CGFloat in [-1, 1] {
-      walks.addLines([point(side * 4, 0), point(side * 10, 0),
-        point(side * 48, 24), point(side * 29, 24)])
-      beds.addLines([point(side * 22, 6), point(side * 44, 6),
-        point(side * 60, 11), point(side * 31, 11)])
+      walks.addLines([
+        point(side * 4, 0), point(side * 10, 0),
+        point(side * 48, 24), point(side * 29, 24),
+      ])
+      beds.addLines([
+        point(side * 22, 6), point(side * 44, 6),
+        point(side * 60, 11), point(side * 31, 11),
+      ])
     }
     beds.addLines([point(-6, 10), point(6, 10), point(25, 24), point(-25, 24)])
     context.fill(walks, with: .color(light.opacity(night ? 0.38 : 0.82)))
     context.opacity = night ? 0.65 : 1
-    context.fill(beds, with: .linearGradient(Gradient(colors: [.orange, .red, .pink]),
-      startPoint: point(0, 5), endPoint: point(0, 24)))
+    context.fill(
+      beds,
+      with: .linearGradient(
+        Gradient(colors: [.orange, .red, .pink]),
+        startPoint: point(0, 5), endPoint: point(0, 24)))
     context.opacity = 1
     var spray = Path()
     spray.move(to: point(-4, 7))
@@ -211,9 +229,11 @@ struct WorldScene {
     glints.addRect(CGRect(x: -29, y: 72, width: 7, height: 1))
     context.fill(glints, with: .color(light.opacity(0.76)))
     var bluff = Path()
-    bluff.addLines([point(-34, 86), point(-11, 73), point(-7, 57), point(-4, 56),
+    bluff.addLines([
+      point(-34, 86), point(-11, 73), point(-7, 57), point(-4, 56),
       point(-2, 35), point(-5, 35), point(0, 30), point(5, 35), point(2, 35),
-      point(4, 55), point(15, 52), point(bounds.maxX, 40), point(bounds.maxX, 86)])
+      point(4, 55), point(15, 52), point(bounds.maxX, 40), point(bounds.maxX, 86),
+    ])
     context.fill(bluff, with: .color(ink))
     context.fill(Path(CGRect(x: -2, y: 35, width: 4, height: 4)), with: .color(light))
   }

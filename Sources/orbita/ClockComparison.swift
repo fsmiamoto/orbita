@@ -7,7 +7,9 @@ import Observation
 
   func scrub(_ step: Int, at now: Date) {
     // Crossing into the same tick must not invalidate the whole panel.
-    guard comparison.anchor == nil || comparison.steps != ClockComparison.clamp(step) else { return }
+    guard comparison.anchor == nil || comparison.steps != ClockComparison.clamp(step) else {
+      return
+    }
     comparison.scrub(step, at: now)
   }
 }
@@ -47,9 +49,12 @@ struct ClockComparison {
     else { return }
     let base = anchor ?? now
     let time = calendar.dateComponents([.hour, .minute, .second], from: base)
-    anchor = calendar.isDate(date, inSameDayAs: base) ? base : calendar.nextDate(
-      after: calendar.startOfDay(for: date).addingTimeInterval(-1), matching: time,
-      matchingPolicy: .nextTimePreservingSmallerComponents, repeatedTimePolicy: .first)
+    anchor =
+      calendar.isDate(date, inSameDayAs: base)
+      ? base
+      : calendar.nextDate(
+        after: calendar.startOfDay(for: date).addingTimeInterval(-1), matching: time,
+        matchingPolicy: .nextTimePreservingSmallerComponents, repeatedTimePolicy: .first)
   }
 
   static func clamp(_ step: Int) -> Int { min(48, max(-48, step)) }
@@ -75,14 +80,19 @@ struct ClockComparison {
     switch zone {
     case "Asia/Tokyo": tr("Tokyo", "Tóquio")
     case "America/Sao_Paulo": "São Paulo"
-    default: (zone.split(separator: "/").last.map(String.init) ?? zone)
-      .replacingOccurrences(of: "_", with: " ")
+    default:
+      (zone.split(separator: "/").last.map(String.init) ?? zone)
+        .replacingOccurrences(of: "_", with: " ")
     }
   }
 
   static let choices: [String] = {
-    let common = ["Asia/Tokyo", "America/Sao_Paulo", curitiba, "UTC", "Europe/London", "America/New_York", "Asia/Kolkata"]
-    return common + TimeZone.knownTimeZoneIdentifiers.filter { !common.contains($0) }
+    let common = [
+      "Asia/Tokyo", "America/Sao_Paulo", curitiba, "UTC", "Europe/London", "America/New_York",
+      "Asia/Kolkata",
+    ]
+    return common
+      + TimeZone.knownTimeZoneIdentifiers.filter { !common.contains($0) }
       .sorted { name($0).localizedStandardCompare(name($1)) == .orderedAscending }
   }()
 }

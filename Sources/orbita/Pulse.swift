@@ -4,9 +4,10 @@ enum Pulse {
   static func columns(_ history: [Int?]) -> [Int?] {
     let recent = history.suffix(7)
     let padding = [Int?](repeating: nil, count: 7 - recent.count)
-    return padding + recent.map { sample in
-      sample.map { (min(100, max(0, $0)) + 19) / 20 }
-    }
+    return padding
+      + recent.map { sample in
+        sample.map { (min(100, max(0, $0)) + 19) / 20 }
+      }
   }
 
   static func value(cpu: Int?, severity: Severity) -> String {

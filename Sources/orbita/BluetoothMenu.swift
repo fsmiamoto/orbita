@@ -94,7 +94,8 @@ struct BluetoothMenu: View {
               }.padding(.horizontal, 8).frame(height: 40)
                 .background(
                   palette.accent.opacity(device.connected ? 0.09 : 0),
-                  in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                  in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                )
                 .modifier(DeviceEntrance(row: index / count))
             }
           }
@@ -140,7 +141,8 @@ struct BluetoothMenu: View {
   }
 
   private func deviceLabel(_ device: BluetoothDevice) -> some View {
-    let layout = pinned
+    let layout =
+      pinned
       ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
       : AnyLayout(HStackLayout(spacing: 9))
     return HStack(spacing: 9) {
@@ -177,12 +179,13 @@ struct BluetoothMenu: View {
   }
 
   private func charge(_ battery: BluetoothDevice.Battery, ring: Bool) -> some View {
-    let (part, spokenPart) = switch battery.part {
-    case .device: ("", tr("Battery", "Bateria"))
-    case .left: (tr("L", "E"), tr("Left", "Esquerdo"))
-    case .right: (tr("R", "D"), tr("Right", "Direito"))
-    case .caseUnit: (tr("Case", "Estojo"), tr("Case", "Estojo"))
-    }
+    let (part, spokenPart) =
+      switch battery.part {
+      case .device: ("", tr("Battery", "Bateria"))
+      case .left: (tr("L", "E"), tr("Left", "Esquerdo"))
+      case .right: (tr("R", "D"), tr("Right", "Direito"))
+      case .caseUnit: (tr("Case", "Estojo"), tr("Case", "Estojo"))
+      }
     let color =
       battery.level <= 10 ? palette.critical : battery.level <= 20 ? palette.warning : palette.graph
     let level = "\(battery.level)%"
@@ -207,7 +210,8 @@ struct BluetoothMenu: View {
     let busy = bluetooth.pending?.id == device.id
     let disconnect = tr("Disconnect", "Desconectar")
     let label = device.connected ? disconnect : tr("Connect", "Conectar")
-    let progress = device.connected
+    let progress =
+      device.connected
       ? tr("Disconnecting…", "Desconectando…") : tr("Connecting…", "Conectando…")
     return Button {
       Task { await bluetooth.toggle(device) }

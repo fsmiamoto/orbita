@@ -43,7 +43,11 @@ struct Touch: ButtonStyle {
       .scaleEffect(configuration.isPressed && !reduce ? 0.92 : 1)
       .animation(reduce ? nil : .easeOut(duration: 0.10), value: over)
       .animation(reduce ? nil : .easeOut(duration: 0.08), value: configuration.isPressed)
-      .contentShape(Rectangle()).background(HoverSurface { over = $0; hover?($0) })
+      .contentShape(Rectangle()).background(
+        HoverSurface {
+          over = $0
+          hover?($0)
+        })
   }
 }
 
@@ -143,8 +147,8 @@ struct Rail: View {
           .offset(x: -slot.offset)
       }
     }
-      .animation(reduce ? nil : .easeInOut(duration: Glide.duration), value: map.names)
-      .frame(width: map.railWidth, alignment: .trailing)
+    .animation(reduce ? nil : .easeInOut(duration: Glide.duration), value: map.names)
+    .frame(width: map.railWidth, alignment: .trailing)
   }
 }
 
@@ -168,14 +172,16 @@ struct Island: View {
     let state = drawer.state
     let duration = state.item == .widget(.music) ? 0.14 : 0.235
     // Finish dismissal before Drawer shrinks the panel at 250 ms.
-    let transition: Animation = state == .compact
+    let transition: Animation =
+      state == .compact
       ? .easeOut(duration: 0.18) : .spring(duration: duration, bounce: 0)
     let reveal = AnyTransition.asymmetric(
       insertion: .opacity.combined(with: .offset(y: -7))
         .combined(with: .scale(scale: 0.975, anchor: .top)),
       removal: .opacity.animation(.easeOut(duration: 0.09)))
     VStack(spacing: 0) {
-      IslandBar(height: height, gap: gap, map: map, spaces: spaces, drawer: drawer,
+      IslandBar(
+        height: height, gap: gap, map: map, spaces: spaces, drawer: drawer,
         samples: samples, devin: devin, music: music)
       ZStack {
         if let item = state.item {

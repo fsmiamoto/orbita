@@ -41,7 +41,8 @@ final class Panel: NSPanel {
     guard autoHide.hidden != wasHidden else { return }
     if autoHide.hidden { dismiss() }
     ignoresMouseEvents = autoHide.hidden
-    let reduce = OrbitaConfig.current.reduceMotion
+    let reduce =
+      OrbitaConfig.current.reduceMotion
       || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     NSAnimationContext.runAnimationGroup { context in
       context.duration = reduce ? 0 : 0.12
@@ -142,7 +143,8 @@ final class Panel: NSPanel {
     panel.orderFrontRegardless()
     music.start()
     devin.start()
-    panel.startTracking(autoHideEnabled: OrbitaConfig.current.autoHide(arguments: CommandLine.arguments))
+    panel.startTracking(
+      autoHideEnabled: OrbitaConfig.current.autoHide(arguments: CommandLine.arguments))
   }
   func applicationDidChangeScreenParameters(_ notification: Notification) {
     if panel != nil { layout() }
