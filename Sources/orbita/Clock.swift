@@ -193,9 +193,10 @@ struct ClockMenu: View {
     let day = date.formatted(
       Date.FormatStyle(locale: appLocale, timeZone: zone)
         .weekday(.abbreviated).day().month(.abbreviated))
+    let selectZone = { choosing = i }
     return control(
       tr("Time zone ", "Fuso horário ") + String(i + 1),
-      value: "\(city), \(time), \(day)", action: { choosing = i }
+      value: "\(city), \(time), \(day)", action: selectZone
     ) { context, size in
       context.clip(to: Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 10))
       WorldScene(zone: id, hour: hour).draw(in: context, size: size)
