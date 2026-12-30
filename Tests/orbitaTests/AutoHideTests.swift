@@ -55,6 +55,58 @@ func edgeDwellYieldsAcrossScreenEvenWithAutoHideDisabled(x: CGFloat) {
   #expect(!hide.hidden)
 }
 
+@Test(arguments: [false, true])
+func fullScreenHidesUntilHoverThenRestoresPreference(enabled: Bool) {
+  var hide = AutoHide()
+  func move(
+    _ point: CGPoint, at time: TimeInterval, pinned: Bool = false, switchSpace: Bool = false
+  ) {
+    hide.update(
+      enabled: enabled, pointer: point, frame: bar, heldOpen: pinned, now: time,
+      workspaceChanged: switchSpace, fullScreen: true)
+  }
+  hide.update(
+    enabled: enabled, pointer: outside, frame: bar, heldOpen: true, now: 0, workspaceChanged: true)
+  move(outside, at: 0.1, pinned: true)
+  #expect(hide.hidden)
+  move(outside, at: 0.2, switchSpace: true)
+  #expect(hide.hidden)
+  move(inside, at: 0.3)
+  #expect(!hide.hidden)
+  move(outside, at: 0.4, pinned: true)
+  move(outside, at: 1, pinned: true)
+  #expect(!hide.hidden)
+  move(outside, at: 1.1)
+  move(outside, at: 1.4)
+  #expect(!hide.hidden)
+  move(outside, at: 1.6)
+  #expect(hide.hidden)
+  hide.move(to: outside, at: 2, enabled: enabled)
+  #expect(hide.hidden == enabled)
+}
+
+@Test func fullScreenKeepsCenterHoverAndYieldsAtTheSides() {
+  var hide = AutoHide()
+  func move(_ point: CGPoint, _ time: TimeInterval) {
+    hide.update(
+      enabled: false, pointer: point, frame: bar, heldOpen: false, now: time, menuBar: menuBar,
+      fullScreen: true)
+  }
+  move(outside, 0)
+  move(topEdge, 1)
+  move(topEdge, 2)
+  #expect(!hide.hidden)
+  let side = CGPoint(x: menuBar.minX + 10, y: menuBar.maxY)
+  move(side, 3)
+  move(side, 3.31)
+  #expect(hide.hidden)
+  move(topEdge, 4)
+  #expect(hide.hidden)
+  move(outside, 5)
+  move(inside, 6)
+  #expect(!hide.hidden)
+}
+
 @Test func autoHideRevealsAtEdgeThenYieldsUntilMenuExit() {
   var hide = AutoHide()
   hide.move(to: outside, at: 0, menuBar: menuBar)

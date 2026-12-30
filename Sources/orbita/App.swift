@@ -8,6 +8,8 @@ final class Panel: NSPanel {
   private var showingMenu = false
   private var autoHide = AutoHide()
   private var autoHideEnabled = false
+  private var fullScreen = false
+  var display: FullScreenDisplay?
   var menuBar: CGRect?
 
   func startTracking(autoHideEnabled: Bool) {
@@ -15,10 +17,20 @@ final class Panel: NSPanel {
     // A hidden panel passes clicks through, so tracking areas can't wake it.
     Task { [weak self] in
       while !Task.isCancelled, self != nil {
-        if self?.menuBar != nil || self?.autoHideEnabled == true {
+        self?.updateVisibility()
+        try? await Task.sleep(for: .milliseconds(80))
+      }
+    }
+    // Keep window queries independent of pointer tracking.
+    Task { [weak self] in
+      while !Task.isCancelled, self != nil {
+        if let display = self?.display, let active = await display.hasFullScreenWindow(),
+          display == self?.display, active != self?.fullScreen
+        {
+          self?.fullScreen = active
           self?.updateVisibility()
         }
-        try? await Task.sleep(for: .milliseconds(80))
+        try? await Task.sleep(for: .milliseconds(500))
       }
     }
   }
@@ -37,7 +49,8 @@ final class Panel: NSPanel {
     autoHide.update(
       enabled: autoHideEnabled, pointer: NSEvent.mouseLocation, frame: frame,
       heldOpen: showingMenu || isPinned(), now: ProcessInfo.processInfo.systemUptime,
-      workspaceChanged: workspaceChanged, menuBar: showingMenu ? nil : menuBar)
+      workspaceChanged: workspaceChanged, menuBar: showingMenu ? nil : menuBar,
+      fullScreen: fullScreen)
     guard autoHide.hidden != wasHidden else { return }
     if autoHide.hidden { dismiss() }
     ignoresMouseEvents = autoHide.hidden
@@ -153,6 +166,7 @@ final class Panel: NSPanel {
     guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main
     else { return }
     let h = max(38, screen.safeAreaInsets.top)
+    panel.display = FullScreenDisplay.display(for: screen)
     let y =
       screen.frame.maxY
       - Self.offset(
