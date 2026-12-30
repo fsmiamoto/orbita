@@ -128,6 +128,7 @@ For direct executable launches, `ORBITA_LANGUAGE`, `ORBITA_REDUCE_MOTION` (`1` o
 
 - **macOS menu bar** — Hold the pointer against the top edge for about 0.3 seconds. Orbita steps aside until the pointer leaves the menu bar, even with Auto-hide off.
 - **Auto-hide** — Right-click the bar and toggle **Auto-hide** for this session. When enabled, switching workspaces shows the bar for 1.5 seconds. Move the pointer to the top edge near the center of the screen to bring the bar back. Pinned panels stay visible until dismissed.
+- **Full screen** — When an app fills Orbita’s display, the bar hides even with Auto-hide off. Hover where the bar normally sits to bring it back. It stays visible while you hover or keep a panel pinned. For the macOS menu bar, hold the top edge to either side of Orbita. Leaving full screen restores your usual Auto-hide setting.
 - **Widgets** — Hover to peek, click to pin and click another widget to switch. Click again or outside to dismiss. Esc works only when the panel receives the keypress.
 - **Workspaces** — Hover to preview. Click to switch workspaces and close any open panel. orbita shows occupied workspaces and the focused one in AeroSpace order. A dimmed list means AeroSpace is disconnected.
 - **Windows** — Option-click a workspace to pin its window list without switching workspaces. Click a window title to focus it. Reopen the panel to refresh the list. orbita reads names and titles locally without capturing window contents.
